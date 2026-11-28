@@ -98,7 +98,7 @@ function soundHint(){
   var off = S.ctx && S.ctx.state!=='running';
   $('soundHint').hidden = !off;
 }
-['touchend','click','keydown'].forEach(function(t){ document.addEventListener(t, unlockAudio, {capture:true, passive:true}); });
+['touchend','click','keydown'].forEach(function(t){ document.addEventListener(t, function(e){ if(e.target && e.target.closest && e.target.closest('#mixRow')) return; unlockAudio(); }, {capture:true, passive:true}); });
 function setMsg(t){ $('msg').textContent = t||''; }
 function overlay(show, text, p){
   $('overlay').hidden=!show; if(text) $('ovText').textContent=text;
@@ -651,7 +651,8 @@ function padAt(clientX, clientY){
 function hitPad(id){
   var c=ensureCtx();
   var g=GEOM[id]; g.tapT=performance.now()/1000; g.tapV=0.9; showName(PAD_D[id]);
-  loadPads().then(function(b){ var buf=b[id]; if(!buf || c.state!=='running') return;
+  if(c.state!=='running'){ try{ c.resume(); }catch(e){} }
+  loadPads().then(function(b){ var buf=b[id]; if(!buf) return; if(c.state!=='running' && c.state!=='suspended') return;
     var m=PAD_MIX[id]||{g:0.8,p:0}, src=c.createBufferSource(), gn=c.createGain(), out=gn;
     src.buffer=buf; src.playbackRate.value=(m.r||1)*(1+(Math.random()-0.5)*0.015);   // tiny variation so repeats don't sound like a machine gun
     gn.gain.value=m.g*(0.9+Math.random()*0.1);
@@ -770,10 +771,24 @@ $('helpBtn').addEventListener('click', showIntro);
 try{ if(!localStorage.getItem('introSeen')) showIntro(); }catch(e){ showIntro(); }
 
 // ---------------- drum along with music from another app ----------------
+function rebuildAudio(){
+  setSessionType();
+  var old=S.ctx; if(!old) return;
+  if(S.playing) pause();
+  S.ctx=null; S.padBus=null; PADS=null; S.unlocked=false; S.clkOff=null;
+  try{ old.close(); }catch(e){}
+  ensureCtx(); unlockAudio();
+}
+// coming back from Spotify (or a call): reconnect our audio
+function wake(){ if(S.ctx && S.ctx.state!=='running'){ try{ S.ctx.resume(); }catch(e){} } }
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) wake(); });
+window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
 $('mixOthers').checked=S.mixOthers; $('mixHint').hidden=!S.mixOthers;
 $('mixOthers').addEventListener('change', function(){
   S.mixOthers=this.checked; try{ localStorage.setItem('mixOthers', S.mixOthers?'1':'0'); }catch(e){}
-  setSessionType(); $('mixHint').hidden=!S.mixOthers;
+  $('mixHint').hidden=!S.mixOthers;
+  // iOS fixes the mixing mode when audio starts, so restart our audio in the new mode
+  rebuildAudio();
   if(!navigator.audioSession && S.mixOthers) setMsg('הדפדפן הזה לא מאפשר לבחור איך הצליל מתערבב. אם השיר באפליקציה השנייה נעצר, עדכן את iOS לגרסה האחרונה.');
 });
 buildKit(); clearTimeline(); paintRange(seekEl); requestAnimationFrame(loop);

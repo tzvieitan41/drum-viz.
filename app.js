@@ -71,10 +71,14 @@ var S = {
 };
 window.__drum = S;
 
+// iOS audio session: "playback" takes over the phone's audio (stops Spotify etc.);
+// "ambient" mixes our drums with whatever another app is playing (and follows the silent switch)
+S.mixOthers=false; try{ S.mixOthers=localStorage.getItem('mixOthers')==='1'; }catch(e){}
+function setSessionType(){ try{ if(navigator.audioSession) navigator.audioSession.type = S.mixOthers ? 'ambient' : 'playback'; }catch(e){} }
 function ensureCtx(){
   if(!S.ctx){
     // tell iOS this is media playback, so the ring/silent switch does not mute it (must be set before audio starts)
-    try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+    setSessionType();
     var AC = window.AudioContext || window.webkitAudioContext;
     try{ S.ctx = new AC({latencyHint:'interactive'}); }catch(e){ S.ctx = new AC(); }
   }
@@ -765,6 +769,13 @@ $('introOk').addEventListener('click', function(){ $('intro').hidden=true; try{ 
 $('helpBtn').addEventListener('click', showIntro);
 try{ if(!localStorage.getItem('introSeen')) showIntro(); }catch(e){ showIntro(); }
 
+// ---------------- drum along with music from another app ----------------
+$('mixOthers').checked=S.mixOthers; $('mixHint').hidden=!S.mixOthers;
+$('mixOthers').addEventListener('change', function(){
+  S.mixOthers=this.checked; try{ localStorage.setItem('mixOthers', S.mixOthers?'1':'0'); }catch(e){}
+  setSessionType(); $('mixHint').hidden=!S.mixOthers;
+  if(!navigator.audioSession && S.mixOthers) setMsg('הדפדפן הזה לא מאפשר לבחור איך הצליל מתערבב. אם השיר באפליקציה השנייה נעצר, עדכן את iOS לגרסה האחרונה.');
+});
 buildKit(); clearTimeline(); paintRange(seekEl); requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.ctx && S.playing && S.ctx.state!=='running') S.ctx.resume(); });
 if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){

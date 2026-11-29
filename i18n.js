@@ -1,0 +1,89 @@
+'use strict';
+// Interface language: Hebrew (right-to-left) or English. Picked from the phone's language the first
+// time, then remembered; the EN / עב button in the header switches it.
+var LANG = (function(){
+  try{ var s=localStorage.getItem('lang'); if(s==='he'||s==='en') return s; }catch(e){}
+  return /^he|^iw/i.test(navigator.language||'') ? 'he' : 'en';
+})();
+var STR = {
+  he: {
+    appName:'מתופף וירטואלי', shortName:'מתופף', langBtn:'EN', langBtnAria:'Switch to English',
+    help:'איך משתמשים', kit:'מערכת תופים',
+    calTap:'הקש על המסך בדיוק עם כל צליל', cancel:'ביטול',
+    analyzing:'מנתח את השיר…', loading:'טוען את הקובץ…', decoding:'מפענח שמע…',
+    separating:'מפריד את התופים מהשיר…', loadingModel:'טוען את מודל ה-AI (פעם ראשונה בלבד)…',
+    padHint:'הקש על תוף או מצילה בתמונה כדי לנגן בעצמך',
+    mixLabel:'לנגן עם שיר מאפליקציה אחרת', mixHint:'הפעל שיר בספוטיפיי או באפליקציה אחרת, וחזור לכאן לתופף. מתג השקט: על צלצול.',
+    pick:'בחר שיר או וידאו', noFile:'לא נבחר קובץ',
+    noSound:'אין צליל? הקש פעם אחת על המסך. אם עדיין שקט, בדוק שעוצמת הקול לא על אפס.',
+    seek:'מיקום בשיר', stop:'עצור', playPause:'נגן / השהה', edit:'תיקון מכות',
+    listenGroup:'מה לשמוע', mix:'שיר מלא', drums:'רק תופים', rest:'בלי תופים',
+    sync:'סנכרון', calBtn:'כיול בהקשות', reset:'איפוס', syncHint:'ימינה = התופים מאחרים · באוזניות בלוטות׳ לחץ "כיול בהקשות"',
+    editTitle:'תיקון מכות', back1:'שנייה אחורה', fwd1:'שנייה קדימה', done:'סיום',
+    editHint:'בחר מכה מהרשימה, ואז סמן אילו תופים באמת נוגנו בה.', editHintAdd:'סמן את התופים של המכה החסרה. אפשר גם להקיש עליהם בתמונה.',
+    listenHit:'▶ השמע את המכה', addHit:'+ מכה חסרה כאן', share:'שלח תיקונים', noHitsHere:'אין מכות בקטע הזה', noHit:'אין מכה',
+    noCorrections:'עוד אין תיקונים לשלוח.', shareTitle:'תיקוני מכות',
+    introTitle:'ברוך הבא למתופף הווירטואלי',
+    intro1:'<b>בחר שיר או וידאו</b> מהטלפון. האפליקציה מפרידה את התופים ומזהה כל מכה. בפעם הראשונה שפותחים שיר זה לוקח קצת זמן.',
+    intro2:'<b>לחץ ▶</b> וצפה במערכת מנגנת יחד עם השיר. "רק תופים" ו"בלי תופים" משנים מה שומעים.',
+    intro3:'<b>הקש על התופים בתמונה</b> כדי לנגן בעצמך, גם יחד עם השיר.',
+    intro4:'<b>אוזניות בלוטות\'?</b> לחץ "כיול בהקשות" כדי שהתמונה תתאים לצליל.',
+    intro5:'<b>ראית מכה לא נכונה?</b> לחץ ✎, תקן, ושלח לנו את התיקונים. כך האפליקציה לומדת להיות מדויקת יותר.',
+    introOk:'יאללה, מתחילים',
+    sepFailed:'הפרדת התופים לא הצליחה במכשיר הזה, אז הזיהוי נעשה על השיר המלא (פחות מדויק).',
+    openFailed:'לא הצלחתי לפתוח את הקובץ: ', mixOff:'כיביתי את "לנגן עם שיר מאפליקציה אחרת" כדי שהשיר שבחרת יישמע.',
+    tempo:'קצב', hits:'מכות', live:'זיהוי חי',
+    calFew:'לא נקלטו מספיק הקשות. נסה שוב.', calUneven:'ההקשות לא היו אחידות מספיק. נסה שוב בקצב קבוע.', calSet:'הסנכרון נקבע ל־',
+    liveMode:'לא ניתן היה לפענח את השמע מראש — הזיהוי ייעשה בזמן אמת (פחות מדויק).', unsupported:'הקובץ לא נתמך בדפדפן הזה.',
+    noSession:'הדפדפן הזה לא מאפשר לבחור איך הצליל מתערבב. אם השיר באפליקציה השנייה נעצר, עדכן את iOS לגרסה האחרונה.',
+    names:['תוף בס','סנר','היי-האט סגור','היי-האט פתוח','טום גבוה','טום אמצעי','טום רצפה','רייד','קראש','קראש 2'],
+    edNames:['בס','סנר','היי-האט סגור','היי-האט פתוח','טום גבוה','טום אמצעי','טום רצפה','רייד','קראש'],
+    edShort:['בס','סנר','HH','HH פתוח','טום 1','טום 2','טום רצפה','רייד','קראש']
+  },
+  en: {
+    appName:'Virtual Drummer', shortName:'Drummer', langBtn:'עב', langBtnAria:'עברית',
+    help:'How to use', kit:'Drum kit',
+    calTap:'Tap the screen exactly with each click', cancel:'Cancel',
+    analyzing:'Analyzing the song…', loading:'Loading the file…', decoding:'Decoding audio…',
+    separating:'Separating the drums from the song…', loadingModel:'Loading the AI model (first time only)…',
+    padHint:'Tap a drum or cymbal in the picture to play it yourself',
+    mixLabel:'Play along with music from another app', mixHint:'Start a song in Spotify or another app, then come back here and drum. Silent switch: off.',
+    pick:'Choose a song or video', noFile:'No file chosen',
+    noSound:'No sound? Tap the screen once. If it is still silent, check that the volume is not at zero.',
+    seek:'Position in song', stop:'Stop', playPause:'Play / pause', edit:'Correct hits',
+    listenGroup:'What to hear', mix:'Full song', drums:'Drums only', rest:'No drums',
+    sync:'Sync', calBtn:'Tap to calibrate', reset:'Reset', syncHint:'Right = drums appear later · with Bluetooth headphones, tap "Tap to calibrate"',
+    editTitle:'Correct hits', back1:'One second back', fwd1:'One second forward', done:'Done',
+    editHint:'Pick a hit from the list, then mark which drums were really played.', editHintAdd:'Mark the drums of the missed hit. You can also tap them in the picture.',
+    listenHit:'▶ Play this hit', addHit:'+ Missed hit here', share:'Send corrections', noHitsHere:'No hits in this part', noHit:'No hit',
+    noCorrections:'No corrections to send yet.', shareTitle:'Hit corrections',
+    introTitle:'Welcome to Virtual Drummer',
+    intro1:'<b>Choose a song or video</b> from your phone. The app separates the drums and finds every hit. The first time you open a song this takes a little while.',
+    intro2:'<b>Press ▶</b> and watch the kit play along with the song. "Drums only" and "No drums" change what you hear.',
+    intro3:'<b>Tap the drums in the picture</b> to play them yourself, also along with the song.',
+    intro4:'<b>Bluetooth headphones?</b> Press "Tap to calibrate" so the picture matches the sound.',
+    intro5:'<b>Saw a wrong hit?</b> Press ✎, fix it, and send us the corrections. That is how the app learns to be more accurate.',
+    introOk:"Let's go",
+    sepFailed:'Drum separation did not work on this device, so hits are found in the full song (less accurate).',
+    openFailed:'Could not open the file: ', mixOff:'Turned off "Play along with music from another app" so your song can be heard.',
+    tempo:'Tempo', hits:'Hits', live:'Live detection',
+    calFew:'Not enough taps were caught. Try again.', calUneven:'The taps were not steady enough. Try again at an even pace.', calSet:'Sync set to ',
+    liveMode:'The audio could not be decoded in advance, so hits are found live (less accurate).', unsupported:'This browser does not support the file.',
+    noSession:'This browser cannot choose how sounds mix. If the other app stops, update iOS to the latest version.',
+    names:['Kick','Snare','Hi-hat closed','Hi-hat open','High tom','Mid tom','Floor tom','Ride','Crash','Crash 2'],
+    edNames:['Kick','Snare','Hi-hat closed','Hi-hat open','High tom','Mid tom','Floor tom','Ride','Crash'],
+    edShort:['Kick','Snare','HH','HH open','Tom 1','Tom 2','Floor tom','Ride','Crash']
+  }
+};
+function t(k){ var v=STR[LANG][k]; return v===undefined ? STR.he[k] : v; }
+// fills every element marked data-i18n (text), data-i18n-html (markup we wrote), data-i18n-aria (screen-reader label)
+function applyLang(){
+  var root=document.documentElement; root.lang=LANG; root.dir=LANG==='he'?'rtl':'ltr';
+  document.title=t('appName');
+  var m=document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(m) m.setAttribute('content', t('shortName'));
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function(el){ el.textContent=t(el.getAttribute('data-i18n')); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-html]'), function(el){ el.innerHTML=t(el.getAttribute('data-i18n-html')); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function(el){ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+}
+function setLang(l){ LANG=l; try{ localStorage.setItem('lang', l); }catch(e){} applyLang(); if(window.onLangChange) window.onLangChange(); }
+applyLang();

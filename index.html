@@ -23,7 +23,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 body{padding:calc(env(safe-area-inset-top) + 6px) 14px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;align-items:center}
 .wrap{width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
+h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2px}
 #info{font-size:12.5px;color:var(--muted);white-space:nowrap}
 #stage{position:relative;background:#000;border:1px solid var(--line);border-radius:18px;overflow:hidden}
 #kit{display:block;width:100%;height:auto;aspect-ratio:412/284;max-height:47vh;margin:0 auto;touch-action:none;cursor:pointer}
@@ -57,9 +57,10 @@ h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
 .mixRow{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer}
 .mixRow input{position:absolute;opacity:0;width:1px;height:1px}
 .mixRow .sw{flex:0 0 auto;width:40px;height:24px;border-radius:12px;background:#2b3242;position:relative;transition:background .2s}
-.mixRow .sw::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.mixRow .sw::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
 .mixRow input:checked+.sw{background:var(--accent)}
 .mixRow input:checked+.sw::after{transform:translateX(-16px)}
+[dir="ltr"] .mixRow input:checked+.sw::after{transform:translateX(16px)}
 .mixRow input:focus-visible+.sw{outline:2px solid var(--accent2);outline-offset:2px}
 .mixHint{font-size:12px;color:var(--accent2);text-align:center;margin-top:-4px}
 .mixHint[hidden]{display:none}
@@ -100,6 +101,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   .sync{padding:6px 12px 4px} h1{font-size:17px} #fname{min-height:14px;font-size:12px}
 }
 .hdr{display:flex;align-items:center;gap:8px}
+.help.lang{width:auto;padding:0 9px;font-size:12.5px}
 .help{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit;font-weight:700}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;
   padding:10px max(14px,env(safe-area-inset-left)) calc(env(safe-area-inset-bottom) + 10px);max-width:440px;margin:0 auto;box-shadow:0 -10px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:8px}
@@ -160,84 +162,84 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 </head>
 <body>
 <div class="wrap">
-  <header><h1>מתופף וירטואלי</h1><div class="hdr"><div id="info"></div><button id="helpBtn" class="help" type="button" aria-label="איך משתמשים">?</button></div></header>
+  <header><h1 data-i18n="appName">מתופף וירטואלי</h1><div class="hdr"><div id="info"></div><button id="langBtn" class="help lang" type="button" data-i18n="langBtn" data-i18n-aria="langBtnAria">EN</button><button id="helpBtn" class="help" type="button" data-i18n-aria="help" aria-label="איך משתמשים">?</button></div></header>
 
   <div id="stage">
-    <svg id="kit" viewBox="74 2 412 284" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-label="מערכת תופים"></svg>
+    <svg id="kit" viewBox="74 2 412 284" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-i18n-aria="kit" aria-label="מערכת תופים"></svg>
     <div id="drumName"><span class="empty">—</span></div>
-    <div id="cal" hidden><div id="calPulse"></div><div id="calText">הקש על המסך בדיוק עם כל צליל</div><div id="calCount">0 / 16</div><button id="calCancel" type="button">ביטול</button></div>
-    <div id="overlay" hidden><div class="spinner"></div><div id="ovText">מנתח את השיר…</div><div id="ovBar"><i></i></div></div>
+    <div id="cal" hidden><div id="calPulse"></div><div id="calText" data-i18n="calTap">הקש על המסך בדיוק עם כל צליל</div><div id="calCount">0 / 16</div><button id="calCancel" type="button" data-i18n="cancel">ביטול</button></div>
+    <div id="overlay" hidden><div class="spinner"></div><div id="ovText" data-i18n="analyzing">מנתח את השיר…</div><div id="ovBar"><i></i></div></div>
   </div>
 
-  <div class="padhint">הקש על תוף או מצילה בתמונה כדי לנגן בעצמך</div>
-  <label class="mixRow" id="mixRow"><input type="checkbox" id="mixOthers"><span class="sw" aria-hidden="true"></span><span>לנגן עם שיר מאפליקציה אחרת</span></label>
-  <div class="mixHint" id="mixHint" hidden>הפעל שיר בספוטיפיי או באפליקציה אחרת, וחזור לכאן לתופף. מתג השקט: על צלצול.</div>
+  <div class="padhint" data-i18n="padHint">הקש על תוף או מצילה בתמונה כדי לנגן בעצמך</div>
+  <label class="mixRow" id="mixRow"><input type="checkbox" id="mixOthers"><span class="sw" aria-hidden="true"></span><span data-i18n="mixLabel">לנגן עם שיר מאפליקציה אחרת</span></label>
+  <div class="mixHint" id="mixHint" hidden data-i18n="mixHint">הפעל שיר בספוטיפיי או באפליקציה אחרת, וחזור לכאן לתופף. מתג השקט: על צלצול.</div>
 
   <label class="btn file">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-    בחר שיר או וידאו
+    <span data-i18n="pick">בחר שיר או וידאו</span>
     <input type="file" id="file" accept=".mp3,.m4a,.aac,.wav,.mp4,.mov,.m4v,audio/*,video/*">
   </label>
-  <div id="fname">לא נבחר קובץ</div>
+  <div id="fname" data-i18n="noFile">לא נבחר קובץ</div>
   <div id="msg"></div>
-  <div id="soundHint" class="soundhint" hidden>אין צליל? הקש פעם אחת על המסך. אם עדיין שקט, בדוק שעוצמת הקול לא על אפס.</div>
+  <div id="soundHint" class="soundhint" hidden data-i18n="noSound">אין צליל? הקש פעם אחת על המסך. אם עדיין שקט, בדוק שעוצמת הקול לא על אפס.</div>
 
   <div class="progress">
     <span id="tCur">0:00</span>
-    <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled aria-label="מיקום בשיר">
+    <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled data-i18n-aria="seek" aria-label="מיקום בשיר">
     <span id="tDur">0:00</span>
   </div>
 
   <div class="transport">
-    <button class="btn round" id="stopBtn" aria-label="עצור" disabled><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
-    <button class="btn round big" id="playBtn" aria-label="נגן / השהה" disabled>
+    <button class="btn round" id="stopBtn" data-i18n-aria="stop" aria-label="עצור" disabled><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+    <button class="btn round big" id="playBtn" data-i18n-aria="playPause" aria-label="נגן / השהה" disabled>
       <svg id="icPlay" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
       <svg id="icPause" viewBox="0 0 24 24" style="display:none"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
     </button>
-    <button class="btn round" id="editBtn" aria-label="תיקון מכות" disabled><svg viewBox="0 0 24 24"><path d="M4 17.25V20h2.75L17.8 8.94l-2.75-2.75L4 17.25zm15.71-9.04a1 1 0 0 0 0-1.41l-2.5-2.5a1 1 0 0 0-1.41 0l-1.34 1.34 3.91 3.91 1.34-1.34z"/></svg></button>
+    <button class="btn round" id="editBtn" data-i18n-aria="edit" aria-label="תיקון מכות" disabled><svg viewBox="0 0 24 24"><path d="M4 17.25V20h2.75L17.8 8.94l-2.75-2.75L4 17.25zm15.71-9.04a1 1 0 0 0 0-1.41l-2.5-2.5a1 1 0 0 0-1.41 0l-1.34 1.34 3.91 3.91 1.34-1.34z"/></svg></button>
   </div>
 
-  <div id="listen" class="listen" role="group" aria-label="מה לשמוע" hidden>
-    <button type="button" data-mode="mix" aria-pressed="true">שיר מלא</button>
-    <button type="button" data-mode="drums" aria-pressed="false">רק תופים</button>
-    <button type="button" data-mode="rest" aria-pressed="false">בלי תופים</button>
+  <div id="listen" class="listen" role="group" data-i18n-aria="listenGroup" aria-label="מה לשמוע" hidden>
+    <button type="button" data-mode="mix" aria-pressed="true" data-i18n="mix">שיר מלא</button>
+    <button type="button" data-mode="drums" aria-pressed="false" data-i18n="drums">רק תופים</button>
+    <button type="button" data-mode="rest" aria-pressed="false" data-i18n="rest">בלי תופים</button>
   </div>
 
   <div class="sync">
-    <div class="row"><span id="syncTitle">סנכרון</span><span><output id="syncVal">0 ms</output><button id="calBtn" type="button">כיול בהקשות</button><button id="syncReset" type="button">איפוס</button></span></div>
-    <input type="range" id="sync" min="-200" max="200" step="5" value="0" aria-label="סנכרון">
+    <div class="row"><span id="syncTitle" data-i18n="sync">סנכרון</span><span><output id="syncVal">0 ms</output><button id="calBtn" type="button" data-i18n="calBtn">כיול בהקשות</button><button id="syncReset" type="button" data-i18n="reset">איפוס</button></span></div>
+    <input type="range" id="sync" min="-200" max="200" step="5" value="0" data-i18n-aria="sync" aria-label="סנכרון">
     <div id="diag" class="diag" hidden></div>
-    <div class="hint">ימינה = התופים מאחרים · באוזניות בלוטות׳ לחץ "כיול בהקשות"</div>
+    <div class="hint" data-i18n="syncHint">ימינה = התופים מאחרים · באוזניות בלוטות׳ לחץ "כיול בהקשות"</div>
   </div>
 </div>
 
-<div id="editSheet" class="sheet" hidden role="dialog" aria-label="תיקון מכות">
+<div id="editSheet" class="sheet" hidden role="dialog" data-i18n-aria="editTitle" aria-label="תיקון מכות">
   <div class="sheetHead">
-    <strong>תיקון מכות</strong>
-    <span class="nav"><button type="button" id="edPrev" aria-label="שנייה אחורה">›</button><span id="edTime">0:00.0</span><button type="button" id="edNext" aria-label="שנייה קדימה">‹</button></span>
-    <button type="button" id="edDone" class="done">סיום</button>
+    <strong data-i18n="editTitle">תיקון מכות</strong>
+    <span class="nav" dir="ltr"><button type="button" id="edPrev" data-i18n-aria="back1" aria-label="שנייה אחורה">‹</button><span id="edTime">0:00.0</span><button type="button" id="edNext" data-i18n-aria="fwd1" aria-label="שנייה קדימה">›</button></span>
+    <button type="button" id="edDone" class="done" data-i18n="done">סיום</button>
   </div>
   <div id="hitList" class="hitList"></div>
-  <div class="edHint" id="edHint">בחר מכה מהרשימה, ואז סמן אילו תופים באמת נוגנו בה.</div>
+  <div class="edHint" id="edHint" data-i18n="editHint">בחר מכה מהרשימה, ואז סמן אילו תופים באמת נוגנו בה.</div>
   <div id="drumGrid" class="drumGrid"></div>
   <div class="edActions">
-    <button type="button" id="edListen">▶ השמע את המכה</button>
-    <button type="button" id="edAdd">+ מכה חסרה כאן</button>
-    <button type="button" id="edShare">שלח תיקונים (<span id="edCount">0</span>)</button>
+    <button type="button" id="edListen" data-i18n="listenHit">▶ השמע את המכה</button>
+    <button type="button" id="edAdd" data-i18n="addHit">+ מכה חסרה כאן</button>
+    <button type="button" id="edShare"><span data-i18n="share">שלח תיקונים</span> (<span id="edCount">0</span>)</button>
   </div>
 </div>
 
-<div id="intro" class="intro" hidden role="dialog" aria-label="איך משתמשים">
+<div id="intro" class="intro" hidden role="dialog" data-i18n-aria="help" aria-label="איך משתמשים">
   <div class="introCard">
-    <h2>ברוך הבא למתופף הווירטואלי</h2>
+    <h2 data-i18n="introTitle">ברוך הבא למתופף הווירטואלי</h2>
     <ol>
-      <li><b>בחר שיר או וידאו</b> מהטלפון. האפליקציה מפרידה את התופים ומזהה כל מכה. בפעם הראשונה שפותחים שיר זה לוקח קצת זמן.</li>
-      <li><b>לחץ ▶</b> וצפה במערכת מנגנת יחד עם השיר. "רק תופים" ו"בלי תופים" משנים מה שומעים.</li>
-      <li><b>הקש על התופים בתמונה</b> כדי לנגן בעצמך, גם יחד עם השיר.</li>
-      <li><b>אוזניות בלוטות'?</b> לחץ "כיול בהקשות" כדי שהתמונה תתאים לצליל.</li>
-      <li><b>ראית מכה לא נכונה?</b> לחץ ✎, תקן, ושלח לנו את התיקונים. כך האפליקציה לומדת להיות מדויקת יותר.</li>
+      <li data-i18n-html="intro1"><b>בחר שיר או וידאו</b> מהטלפון. האפליקציה מפרידה את התופים ומזהה כל מכה. בפעם הראשונה שפותחים שיר זה לוקח קצת זמן.</li>
+      <li data-i18n-html="intro2"><b>לחץ ▶</b> וצפה במערכת מנגנת יחד עם השיר. "רק תופים" ו"בלי תופים" משנים מה שומעים.</li>
+      <li data-i18n-html="intro3"><b>הקש על התופים בתמונה</b> כדי לנגן בעצמך, גם יחד עם השיר.</li>
+      <li data-i18n-html="intro4"><b>אוזניות בלוטות'?</b> לחץ "כיול בהקשות" כדי שהתמונה תתאים לצליל.</li>
+      <li data-i18n-html="intro5"><b>ראית מכה לא נכונה?</b> לחץ ✎, תקן, ושלח לנו את התיקונים. כך האפליקציה לומדת להיות מדויקת יותר.</li>
     </ol>
-    <button type="button" id="introOk" class="btn introOk">יאללה, מתחילים</button>
+    <button type="button" id="introOk" class="btn introOk" data-i18n="introOk">יאללה, מתחילים</button>
   </div>
 </div>
 
@@ -621,6 +623,7 @@ function snapToGrid(hits, beats){
 </script>
 
 <!-- ================= APP ================= -->
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

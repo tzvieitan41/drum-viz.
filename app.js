@@ -1,7 +1,7 @@
 'use strict';
 var $ = function(id){ return document.getElementById(id); };
 var NS = 'http://www.w3.org/2000/svg';
-var NAMES = ['תוף בס','סנר','היי-האט סגור','היי-האט פתוח','טום גבוה','טום אמצעי','טום רצפה','רייד','קראש','קראש 2'];
+var NAMES = t('names');
 var EL_OF = ['kick','snare','hh','hh','t1','t2','ft','ride','c1','c2'];
 // Everything below is in the photo's own pixel coordinates (512 x 286).
 var GEOM = {
@@ -121,10 +121,10 @@ function loadFile(file){
   S.stem=null; S.rest=null; S.mix44=null; S.sepOk=false; $('listen').hidden=true;
   ensureCtx();
   $('fname').textContent = file.name;
-  overlay(true,'טוען את הקובץ…',0.02);
+  overlay(true,t('loading'),0.02);
   file.arrayBuffer().then(function(ab){
     if(token!==S.fileToken) return;
-    overlay(true,'מפענח שמע…',0.04);
+    overlay(true,t('decoding'),0.04);
     return decode(ab).then(function(buf){ return buf; }, function(){ return null; });
   }).then(function(buf){
     if(token!==S.fileToken) return;
@@ -135,9 +135,9 @@ function loadFile(file){
       if(token!==S.fileToken) return;
       var src = stem || buf;
       if(stem){ S.stem=stem; S.sepOk=true; $('listen').hidden=false; }
-      else setMsg('הפרדת התופים לא הצליחה במכשיר הזה, אז הזיהוי נעשה על השיר המלא (פחות מדויק).');
+      else setMsg(t('sepFailed'));
       // 2) find every hit in the drum track
-      overlay(true,'מנתח את השיר…',0.05);
+      overlay(true,t('analyzing'),0.05);
       if(!stem) return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false); });
       // two passes: the drum track (kick, snare, hi-hat stay clean of bass and guitar)
       // and the full song (toms and cymbals, which the separation model partly removes)
@@ -153,7 +153,7 @@ function loadFile(file){
     });
   }).catch(function(err){
     if(token!==S.fileToken) return;
-    overlay(false); setMsg('לא הצלחתי לפתוח את הקובץ: '+(err && err.message || err));
+    overlay(false); setMsg(t('openFailed')+(err && err.message || err));
   });
 }
 
@@ -196,7 +196,7 @@ function makeBuffer(left,right,sr){
 function separateDrums(buf, token){
   if(!window.Worker || !window.WebAssembly) return Promise.resolve(null);
   var key=songKey(buf), dbP=stemDB();
-  overlay(true,'מפריד את התופים מהשיר…',0.05);
+  overlay(true,t('separating'),0.05);
   return dbP.then(function(db){ return stemGet(db,key).then(function(c){ return {db:db,cached:c}; }); }).then(function(o){
     if(o.cached) return makeBuffer(o.cached.left,o.cached.right,o.cached.sampleRate||SEP_SR);
     return to44k(buf).then(function(mix){
@@ -206,7 +206,7 @@ function separateDrums(buf, token){
         S.sepWorker=w;
         w.onmessage=function(e){ var m=e.data;
           if(token!==S.fileToken){ w.terminate(); return res(null); }
-          if(m.type==='progress') overlay(true, m.progress<0.18?'טוען את מודל ה-AI (פעם ראשונה בלבד)…':'מפריד את התופים מהשיר…', 0.05+0.75*m.progress);
+          if(m.type==='progress') overlay(true, m.progress<0.18?t('loadingModel'):t('separating'), 0.05+0.75*m.progress);
           else if(m.type==='done'){ w.terminate(); S.sepWorker=null; stemPut(o.db,key,{left:m.left,right:m.right,sampleRate:m.sampleRate}); res(makeBuffer(m.left,m.right,m.sampleRate)); }
           else if(m.type==='error'){ w.terminate(); S.sepWorker=null; console.warn('separation failed',m.message); res(null); }
         };
@@ -270,7 +270,7 @@ function runWorker(samples, sr, token, isStem, p0, pw){
     var w = new Worker(url); S.worker=w;
     w.onmessage=function(e){
       var m=e.data; if(token!==S.fileToken){ w.terminate(); return; }
-      if(m.type==='progress') overlay(true,'מנתח את השיר…',0.05+0.95*(p0+pw*m.p));
+      if(m.type==='progress') overlay(true,t('analyzing'),0.05+0.95*(p0+pw*m.p));
       else if(m.type==='done'){ w.terminate(); S.worker=null; URL.revokeObjectURL(url); res(m); }
       else if(m.type==='error'){ w.terminate(); S.worker=null; rej(new Error(m.message)); }
     };
@@ -394,7 +394,7 @@ $('playBtn').addEventListener('click', function(){
     S.mixOthers=false; $('mixOthers').checked=false; $('mixHint').hidden=true;
     try{ localStorage.setItem('mixOthers','0'); }catch(e){}
     rebuildAudio();
-    setMsg('כיביתי את "לנגן עם שיר מאפליקציה אחרת" כדי שהשיר שבחרת יישמע.');
+    setMsg(t('mixOff'));
   }
   S.playing?pause():play();
 });
@@ -414,9 +414,9 @@ function paintRange(el, centered){
   else el.style.setProperty('--p', p+'%');
 }
 function updateInfo(){
-  var t=[]; if(S.bpm) t.push('קצב: ⁦'+Math.round(S.bpm)+'⁩'); if(S.mode==='buffer' && S.hits.length) t.push('מכות: ⁦'+S.hits.length+'⁩');
-  if(S.mode==='live') t.push('זיהוי חי');
-  $('info').textContent=t.join(' · ');
+  var parts=[]; if(S.bpm) parts.push(t('tempo')+': \u2066'+Math.round(S.bpm)+'\u2069'); if(S.mode==='buffer' && S.hits.length) parts.push(t('hits')+': \u2066'+S.hits.length+'\u2069');
+  if(S.mode==='live') parts.push(t('live'));
+  $('info').textContent=parts.join(' · ');
 }
 
 // ---------------- tap calibration (finds the real headphone / Bluetooth delay) ----------------
@@ -428,13 +428,13 @@ function startCal(){
   if(S.playing) pause();
   var n=16, iv=0.5, t0=c.currentTime+1.0, clicks=[];
   for(var i=0;i<n;i++){
-    var t=t0+i*iv, o=c.createOscillator(), g=c.createGain();
+    var ct=t0+i*iv, o=c.createOscillator(), g=c.createGain();
     o.type='square'; o.frequency.value = i%4===0 ? 1760 : 1320;
-    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.35,t+0.0015); g.gain.exponentialRampToValueAtTime(0.0008,t+0.05);
-    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+0.06); clicks.push(t);
+    g.gain.setValueAtTime(0,ct); g.gain.linearRampToValueAtTime(0.35,ct+0.0015); g.gain.exponentialRampToValueAtTime(0.0008,ct+0.05);
+    o.connect(g); g.connect(c.destination); o.start(ct); o.stop(ct+0.06); clicks.push(ct);
   }
   CAL={clicks:clicks, taps:[], end:t0+n*iv+0.5, n:n};
-  $('cal').hidden=false; $('calCount').textContent='0 / '+n; $('calText').textContent='הקש על המסך בדיוק עם כל צליל';
+  $('cal').hidden=false; $('calCount').textContent='0 / '+n; $('calText').textContent=t('calTap');
 }
 $('cal').addEventListener('pointerdown', function(e){
   if(!CAL) return; e.preventDefault();
@@ -451,12 +451,12 @@ function finishCal(){
     if(best!==null) errs.push(best*1000);
   });
   var txt;
-  if(errs.length<6) txt='לא נקלטו מספיק הקשות. נסה שוב.';
+  if(errs.length<6) txt=t('calFew');
   else {
     errs.sort(function(a,b){return a-b;});
     var med=errs[errs.length>>1], dev=errs.map(function(x){return Math.abs(x-med);}).sort(function(a,b){return a-b;})[errs.length>>1];
-    if(dev>45) txt='ההקשות לא היו אחידות מספיק. נסה שוב בקצב קבוע.';
-    else { setSync(Math.round(med/5)*5); txt='הסנכרון נקבע ל־⁦'+(S.syncMs>0?'+':'')+S.syncMs+' ms⁩'; }
+    if(dev>45) txt=t('calUneven');
+    else { setSync(Math.round(med/5)*5); txt=t('calSet')+'\u2066'+(S.syncMs>0?'+':'')+S.syncMs+' ms\u2069'; }
   }
   endCal(); setMsg(txt);
 }
@@ -473,9 +473,9 @@ function startLive(file){
       S.fbuf=new Float32Array(S.analyser.frequencyBinCount); }
   }catch(e){}
   el.onloadedmetadata=function(){ S.duration=el.duration||0; overlay(false); enableControls(true); updateInfo();
-    setMsg('לא ניתן היה לפענח את השמע מראש — הזיהוי ייעשה בזמן אמת (פחות מדויק).'); };
+    setMsg(t('liveMode')); };
   el.onended=function(){ S.playing=false; setPlayIcon(); };
-  el.onerror=function(){ overlay(false); setMsg('הקובץ לא נתמך בדפדפן הזה.'); };
+  el.onerror=function(){ overlay(false); setMsg(t('unsupported')); };
   S.live={prev:[0,0,0], mean:[0.05,0.05,0.05], last:[-9,-9,-9]};
 }
 function clearLiveHits(){ S.hits=[]; buildTimeline(); }
@@ -679,8 +679,8 @@ $('kit').addEventListener('pointerdown', function(e){
 // Corrections are saved per song on this phone and re-applied when the song is opened again.
 // "Send corrections" shares a small file: times, drum labels and each hit's 46-number fingerprint — no audio.
 var ED={sel:null, center:0};
-var ED_NAMES=['בס','סנר','היי-האט סגור','היי-האט פתוח','טום גבוה','טום אמצעי','טום רצפה','רייד','קראש'];
-var ED_SHORT=['בס','סנר','HH','HH פתוח','טום 1','טום 2','טום רצפה','רייד','קראש'];
+var ED_NAMES=t('edNames');
+var ED_SHORT=t('edShort');
 S.corr=[];
 function corrKey(){ return 'drumcorr:'+(S.songKey||''); }
 function saveCorrections(){ try{ localStorage.setItem(corrKey(), JSON.stringify(S.corr)); }catch(e){} $('edCount').textContent=S.corr.length; }
@@ -716,11 +716,11 @@ function renderEdit(){
   if(ED.sel && !gs.some(function(g){ return Math.abs(g.t-ED.sel.t)<0.025; }) && !ED.sel.added) ED.sel=null;
   if(!ED.sel && gs.length){ var best=gs[0]; gs.forEach(function(g){ if(Math.abs(g.t-ED.center)<Math.abs(best.t-ED.center)) best=g; }); ED.sel=best; showAt(best.t); }
   if(ED.sel && ED.sel.added && !gs.some(function(g){ return Math.abs(g.t-ED.sel.t)<0.025; })) gs.push(ED.sel), gs.sort(function(a,b){return a.t-b.t;});
-  if(!gs.length){ var e=document.createElement('div'); e.className='empty'; e.textContent='אין מכות בקטע הזה'; list.appendChild(e); }
+  if(!gs.length){ var e=document.createElement('div'); e.className='empty'; e.textContent=t('noHitsHere'); list.appendChild(e); }
   gs.forEach(function(g){
     var b=document.createElement('button'); b.type='button';
     var tm=document.createElement('span'); tm.className='tm'; tm.textContent=fmtT(g.t); b.appendChild(tm);
-    b.appendChild(document.createTextNode(g.ds.length? g.ds.map(function(d){return ED_SHORT[d];}).join(' + ') : 'אין מכה'));
+    b.appendChild(document.createTextNode(g.ds.length? g.ds.map(function(d){return ED_SHORT[d];}).join(' + ') : t('noHit')));
     if(ED.sel && Math.abs(ED.sel.t-g.t)<0.025) b.className='sel';
     if(isFixed(g.t)) b.className+=' fixed';
     b.addEventListener('click', function(){ ED.sel=g; showAt(g.t); renderEdit(); });
@@ -732,7 +732,8 @@ function renderEdit(){
   $('edListen').disabled=!ED.sel;
   var sl=list.querySelector('.sel'); if(sl && sl.scrollIntoView) sl.scrollIntoView({inline:'center', block:'nearest'});
 }
-ED_NAMES.forEach(function(n,d){ var b=document.createElement('button'); b.type='button'; b.dataset.d=d; b.textContent=n; b.addEventListener('click', function(){ toggleDrum(d); }); $('drumGrid').appendChild(b); });
+function buildDrumGrid(){ $('drumGrid').textContent=''; ED_NAMES.forEach(function(n,d){ var b=document.createElement('button'); b.type='button'; b.dataset.d=d; b.textContent=n; b.addEventListener('click', function(){ toggleDrum(d); }); $('drumGrid').appendChild(b); }); }
+buildDrumGrid();
 function toggleDrum(d){
   if(!ED.sel) return;
   var t=ED.sel.t, grp=groupAt(t), before=grp.map(function(h){return norm(h.d);}), set=before.filter(function(x,i,a){return a.indexOf(x)===i;});
@@ -752,7 +753,7 @@ $('editBtn').addEventListener('click', openEdit);
 $('edDone').addEventListener('click', closeEdit);
 $('edPrev').addEventListener('click', function(){ ED.center=Math.max(0,ED.center-1); ED.sel=null; showAt(ED.center); renderEdit(); });
 $('edNext').addEventListener('click', function(){ ED.center=Math.min(S.duration,ED.center+1); ED.sel=null; showAt(ED.center); renderEdit(); });
-$('edAdd').addEventListener('click', function(){ var t=Math.round(ED.center*1000)/1000; ED.sel={t:t, ds:[], added:true}; showAt(t); renderEdit(); $('edHint').textContent='סמן את התופים של המכה החסרה. אפשר גם להקיש עליהם בתמונה.'; });
+$('edAdd').addEventListener('click', function(){ var at=Math.round(ED.center*1000)/1000; ED.sel={t:at, ds:[], added:true}; showAt(at); renderEdit(); $('edHint').textContent=t('editHintAdd'); });
 var snipTimer=null;
 $('edListen').addEventListener('click', function(){
   if(!ED.sel) return; var t=ED.sel.t; clearTimeout(snipTimer);
@@ -760,7 +761,7 @@ $('edListen').addEventListener('click', function(){
   snipTimer=setTimeout(function(){ if(S.playing) pause(); showAt(t); }, 1400);
 });
 $('edShare').addEventListener('click', function(){
-  if(!S.corr.length){ setMsg('עוד אין תיקונים לשלוח.'); return; }
+  if(!S.corr.length){ setMsg(t('noCorrections')); return; }
   var data={app:'drum-viz', kind:'hit-corrections', version:1, created:new Date().toISOString(),
     song:{name:S.songName||'', duration:Math.round(S.duration*100)/100, bpm:S.bpm, hits:S.hits.length},
     labels:['kick','snare','hh_closed','hh_open','tom_high','tom_mid','tom_floor','ride','crash'],
@@ -768,7 +769,7 @@ $('edShare').addEventListener('click', function(){
   var name='drum-corrections-'+new Date().toISOString().slice(0,10)+'.json', blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   var file=null; try{ file=new File([blob],name,{type:'application/json'}); }catch(e){}
   if(file && navigator.canShare && navigator.canShare({files:[file]})){
-    navigator.share({files:[file], title:'תיקוני מכות'}).catch(function(){});
+    navigator.share({files:[file], title:t('shareTitle')}).catch(function(){});
   } else {
     var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
@@ -798,8 +799,15 @@ $('mixOthers').addEventListener('change', function(){
   $('mixHint').hidden=!S.mixOthers;
   // iOS fixes the mixing mode when audio starts, so restart our audio in the new mode
   rebuildAudio();
-  if(!navigator.audioSession && S.mixOthers) setMsg('הדפדפן הזה לא מאפשר לבחור איך הצליל מתערבב. אם השיר באפליקציה השנייה נעצר, עדכן את iOS לגרסה האחרונה.');
+  if(!navigator.audioSession && S.mixOthers) setMsg(t('noSession'));
 });
+// ---------------- language switch ----------------
+window.onLangChange=function(){
+  NAMES=t('names'); ED_NAMES=t('edNames'); ED_SHORT=t('edShort'); buildDrumGrid();
+  updateInfo(); setMsg(''); if(S.songName) $('fname').textContent=S.songName;
+  S.lastHitIdx=-1; showName(-1); if(!$('editSheet').hidden) renderEdit();
+};
+$('langBtn').addEventListener('click', function(){ setLang(LANG==='he'?'en':'he'); });
 buildKit(); clearTimeline(); paintRange(seekEl); requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.ctx && S.playing && S.ctx.state!=='running') S.ctx.resume(); });
 if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){

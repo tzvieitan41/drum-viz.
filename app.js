@@ -388,7 +388,16 @@ function seekTo(t){
   resetPointers();
 }
 function setPlayIcon(){ $('icPlay').style.display=S.playing?'none':''; $('icPause').style.display=S.playing?'':'none'; }
-$('playBtn').addEventListener('click', function(){ S.playing?pause():play(); });
+$('playBtn').addEventListener('click', function(){
+  if(!S.playing && S.mixOthers){
+    // a song inside the app needs full playback audio: in mixing mode iOS lets the silent switch mute it
+    S.mixOthers=false; $('mixOthers').checked=false; $('mixHint').hidden=true;
+    try{ localStorage.setItem('mixOthers','0'); }catch(e){}
+    rebuildAudio();
+    setMsg('כיביתי את "לנגן עם שיר מאפליקציה אחרת" כדי שהשיר שבחרת יישמע.');
+  }
+  S.playing?pause():play();
+});
 $('stopBtn').addEventListener('click', function(){ stopAll(); });
 var seekEl=$('seek');
 seekEl.addEventListener('input', function(){ S.seeking=true; $('tCur').textContent=fmt(seekEl.value/1000*S.duration); paintRange(seekEl); });

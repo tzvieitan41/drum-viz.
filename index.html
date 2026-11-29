@@ -160,6 +160,28 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   .drumGrid button,.edActions button{min-height:36px}
 }
 #media{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0}
+
+/* ---------- big snare: one drum filling the screen, with zones for every snare sound ---------- */
+#bigSnareBtn{position:absolute;bottom:8px;inset-inline-start:8px;display:flex;align-items:center;gap:5px;background:rgba(12,14,19,.72);color:var(--accent2);
+  border:1px solid rgba(245,165,36,.45);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;z-index:2}
+#bigSnare{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 45%,#1c212c,#08090c 75%);display:flex;flex-direction:column;align-items:center;
+  padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 10px);gap:6px;touch-action:none;-webkit-user-select:none;user-select:none}
+#bigSnare[hidden]{display:none}
+.bsHead{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between}
+.bsHead h2{margin:0;font-size:19px}
+.bsHead .done{border:0;border-radius:10px;background:var(--accent);color:#1b1205;font:inherit;font-weight:700;padding:8px 16px}
+.bsArt{font-size:18px;font-weight:700;color:var(--accent2);min-height:26px;text-align:center}
+#bsSvg{width:min(94vw,58vh,520px);height:auto;aspect-ratio:1;touch-action:none;flex:0 0 auto}
+.bsHelp{list-style:none;margin:0;padding:0;max-width:440px;font-size:13.5px;line-height:1.5;color:#c9cdd8;display:grid;gap:3px}
+.bsHelp b{color:var(--accent2)}
+@media (orientation: landscape) and (max-height: 540px){
+  #bigSnare{display:grid;grid-template-columns:calc(100vh - 24px) minmax(0,320px);grid-template-rows:auto auto 1fr;column-gap:22px;justify-content:center;align-items:start;
+    padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  #bigSnare[hidden]{display:none}
+  .bsHead{grid-column:2;grid-row:1} .bsArt{grid-column:2;grid-row:2} .bsHelp{grid-column:2;grid-row:3}
+  #bsSvg{grid-column:1;grid-row:1/4;width:calc(100vh - 24px);height:calc(100vh - 24px)}
+  .bsHelp{font-size:12.5px}
+}
 </style>
 </head>
 <body>
@@ -169,6 +191,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   <div id="stage">
     <svg id="kit" viewBox="80 4 400 270" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-i18n-aria="kit" aria-label="מערכת תופים"></svg>
     <div id="drumName"><span class="empty">—</span></div>
+    <button id="bigSnareBtn" type="button" data-i18n-aria="bigSnare" aria-label="סנר מורחב"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9" fill="none" stroke="currentColor" stroke-width="2"/></svg><span data-i18n="bigSnareShort">סנר</span></button>
     <div id="cal" hidden><div id="calPulse"></div><div id="calText" data-i18n="calTap">הקש על המסך בדיוק עם כל צליל</div><div id="calCount">0 / 16</div><button id="calCancel" type="button" data-i18n="cancel">ביטול</button></div>
     <div id="overlay" hidden><div class="spinner"></div><div id="ovText" data-i18n="analyzing">מנתח את השיר…</div><div id="ovBar"><i></i></div></div>
   </div>
@@ -243,6 +266,15 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     </ol>
     <button type="button" id="introOk" class="btn introOk" data-i18n="introOk">יאללה, מתחילים</button>
   </div>
+</div>
+
+<div id="bigSnare" hidden role="dialog" data-i18n-aria="bigSnare" aria-label="סנר מורחב">
+  <div class="bsHead"><h2 data-i18n="bigSnare">סנר מורחב</h2><button type="button" id="bsClose" class="done" data-i18n="done">סיום</button></div>
+  <div id="bsArt" class="bsArt">&nbsp;</div>
+  <svg id="bsSvg" viewBox="-120 -120 240 240" xmlns="http://www.w3.org/2000/svg"></svg>
+  <ul class="bsHelp">
+    <li data-i18n-html="bsHelp1"></li><li data-i18n-html="bsHelp2"></li><li data-i18n-html="bsHelp3"></li><li data-i18n-html="bsHelp4"></li>
+  </ul>
 </div>
 
 <video id="media" playsinline webkit-playsinline preload="auto"></video>

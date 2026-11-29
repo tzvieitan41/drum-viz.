@@ -597,7 +597,9 @@ function handPose(k, v){
     else { var ws=next.t-0.3; if(v<ws) h=hover*Math.min(1,(v-fromT)/0.12);
       else { var u=(v-ws)/0.3; h = u<0.5 ? hover+(1-hover)*Math.sin(Math.PI*u) : Math.sin(Math.PI*u); } }
   } else { pos=base(v); h=hover*Math.min(1,(v-fromT)/0.12); }
-  return {pos:pos, h:Math.max(0,h), age:prev?v-prev.t:99, vel:prev?prev.v:0};
+  var lv = next ? (next.v||0.8) : 0.8;
+  h *= 0.35+0.75*Math.min(1,lv);
+  return {pos:pos, h:Math.max(0,Math.min(1.1,h)), age:prev?v-prev.t:99, vel:prev?prev.v:0};
 }
 function stickPoly(b, tp, n, wb, wn, from, to, lo, hi){
   // outline of the tapered shaft between fractions from..to of its length, and between lo..hi across its
@@ -790,8 +792,191 @@ document.addEventListener('touchend', function(){ loadPads(); }, {once:true, pas
 $('kit').addEventListener('pointerdown', function(e){
   var id=padAt(e.clientX,e.clientY); if(!id) return; e.preventDefault();
   if(!$('editSheet').hidden && ED.sel){ toggleDrum(norm(PAD_D[id])); return; }
+  if(id==='snare'){ playSnare('center', 0.82); armLongPress(e); return; }
   hitPad(id);
 });
+
+// ---------------- snare sounds: every way a drummer plays it ----------------
+// Recorded 14x8" aluminum snare from Karoryfer's Frankensnare (public domain / CC0): center hits in 6
+// loudness layers, rimshots in 3 and cross-sticks in 3, each with 2-3 takes so fast notes never repeat the
+// same recording. All of it sits in one file; SNK_IDX gives each take's start and length (in samples).
+var SNK_IDX = {"center":[{"pk":0.099,"s":[[0,37485],[38367,37485],[76734,37485]]},{"pk":0.116,"s":[[115101,37485],[153468,37485],[191835,37485]]},{"pk":0.17,"s":[[230202,37485],[268569,37485],[306936,37485]]},{"pk":0.303,"s":[[345303,37485],[383670,37485],[422037,37485]]},{"pk":0.4,"s":[[460404,37485],[498771,37485],[537138,37485]]},{"pk":0.719,"s":[[575505,37485],[613872,37485],[652239,37485]]}],"rim":[{"pk":0.491,"s":[[690606,41895],[733383,41895],[776160,41895]]},{"pk":0.71,"s":[[818937,41895],[861714,41895],[904491,41895]]},{"pk":0.95,"s":[[947268,41895],[990045,41895],[1032822,41895]]}],"side":[{"pk":0.047,"s":[[1075599,19845],[1096326,19845]]},{"pk":0.217,"s":[[1117053,19845],[1137780,19845]]},{"pk":0.442,"s":[[1158507,19845],[1179234,19845]]}]};
+var SNK=null, SNK_LAST={};
+function loadSnareKit(){
+  if(SNK) return SNK; ensureCtx();
+  SNK=fetch('sounds/snare-kit.wav').then(function(r){ return r.ok?r.arrayBuffer():null; })
+    .then(function(ab){ return ab?decode(ab):null; }).catch(function(){ return null; });
+  return SNK;
+}
+document.addEventListener('touchend', function(){ loadSnareKit(); }, {once:true, passive:true});
+var ART_NAME={center:'artCenter', edge:'artEdge', ghost:'artGhost', rim:'artRim', side:'artSide', roll:'artRoll', buzz:'artBuzz'};
+// art: center | edge | rim | side.  vel: 0..1.  when: audio-clock time (for rolls scheduled ahead), or now.
+function playSnare(art, vel, when, quiet){
+  var c=ensureCtx(); vel=Math.max(0.03, Math.min(1, vel));
+  if(!quiet){ var g=GEOM.snare; g.tapT=performance.now()/1000; g.tapV=0.35+0.65*vel; showName(1); }
+  if(c.state!=='running'){ try{ c.resume(); }catch(e){} }
+  loadSnareKit().then(function(buf){
+    if(!buf){ if(!quiet) hitPad('snare'); return; }
+    if(c.state!=='running' && c.state!=='suspended') return;
+    var set=SNK_IDX[art==='edge'?'center':art], n=set.length;
+    // softer hits come from softer recordings (they sound different, not just quieter)
+    var li=Math.round(vel*(n-1) + (Math.random()-0.5)*0.5); li=Math.max(0,Math.min(n-1,li));
+    var lay=set[li], key=art+li, k=Math.floor(Math.random()*lay.s.length);
+    if(lay.s.length>1 && k===SNK_LAST[key]) k=(k+1)%lay.s.length; SNK_LAST[key]=k;
+    var top=set[n-1].pk, want=top*(0.06+0.94*Math.pow(vel,1.6)), gain=Math.max(0.3,Math.min(3,want/lay.pk));
+    var src=c.createBufferSource(), gn=c.createGain(), out=gn, sr=buf.sampleRate, seg=lay.s[k];
+    src.buffer=buf; src.playbackRate.value=1+(Math.random()-0.5)*0.012;
+    gn.gain.value=gain*(art==='edge'?0.8:1)*0.95;
+    src.connect(gn);
+    if(art==='edge'){   // near the edge: less body, more ring
+      var hp=c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=260;
+      var pk=c.createBiquadFilter(); pk.type='peaking'; pk.frequency.value=1500; pk.Q.value=1.2; pk.gain.value=5;
+      gn.disconnect(); src.disconnect(); src.connect(hp); hp.connect(pk); pk.connect(gn);
+    }
+    if(c.createStereoPanner){ var pn=c.createStereoPanner(); pn.pan.value=-0.12; gn.connect(pn); out=pn; }
+    out.connect(padBus());
+    var at=Math.max(c.currentTime, when||0);
+    src.start(at, seg[0]/sr, seg[1]/sr);
+  });
+}
+
+// long-press on the snare in the kit picture opens the big snare
+var LP=null;
+function armLongPress(e){
+  var x=e.clientX, y=e.clientY, id=e.pointerId;
+  function cancel(){ clearTimeout(LP); LP=null; window.removeEventListener('pointerup',up); window.removeEventListener('pointercancel',up); window.removeEventListener('pointermove',mv); }
+  function up(ev){ if(ev.pointerId===id) cancel(); }
+  function mv(ev){ if(ev.pointerId===id && Math.hypot(ev.clientX-x, ev.clientY-y)>12) cancel(); }
+  clearTimeout(LP); LP=setTimeout(function(){ cancel(); openBigSnare(); }, 550);
+  window.addEventListener('pointerup',up); window.addEventListener('pointercancel',up); window.addEventListener('pointermove',mv);
+}
+
+// ---- the big snare screen ----
+// Zones by distance from the center (1 = edge of the head): under 0.6 a center hit that gets softer
+// outward, 0.6-0.97 an edge hit fading to a ghost note, 0.97-1.16 the rim: rimshot, except the part
+// nearest the player (bottom), which is a cross-stick. One finger held = buzz roll; two = open roll.
+var BS={ptrs:{}, roll:null, buzz:null};
+function buildBigSnare(){
+  var svg=$('bsSvg'); if(svg.firstChild) return;
+  var h=['<defs>',
+    '<radialGradient id="bsHead" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#f7f6f2"/><stop offset=".7" stop-color="#e6e3dc"/><stop offset="1" stop-color="#c9c5bc"/></radialGradient>',
+    '<linearGradient id="bsRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdfdfd"/><stop offset=".3" stop-color="#9aa1ad"/><stop offset=".55" stop-color="#eef0f3"/><stop offset=".8" stop-color="#6b727e"/><stop offset="1" stop-color="#d9dce1"/></linearGradient>',
+    '<radialGradient id="bsFlash"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>',
+    '<filter id="bsTex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>',
+    '</defs>',
+    '<circle r="118" fill="#050608"/>'];
+  for(var i=0;i<10;i++){ var a=i*Math.PI/5, x=Math.cos(a)*111, y=Math.sin(a)*111;   // tension lugs
+    h.push('<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+(a*180/Math.PI+90).toFixed(1)+')"><rect x="-4" y="-7" width="8" height="12" rx="2.5" fill="url(#bsRim)" stroke="#2a2e35" stroke-width=".6"/></g>'); }
+  h.push('<circle id="bsRimC" r="103" fill="none" stroke="url(#bsRim)" stroke-width="9"/>',
+    '<circle id="bsRimHi" r="103" fill="none" stroke="#ffe7a3" stroke-width="10" opacity="0"/>',
+    '<path id="bsSideHi" d="'+arcPath(103,50,130)+'" fill="none" stroke="#ffcf6b" stroke-width="10" opacity="0" stroke-linecap="round"/>',
+    '<circle r="98" fill="url(#bsHead)"/>','<circle r="98" fill="#fff" filter="url(#bsTex)"/>',
+    '<circle r="32" fill="#d9d5cc" opacity=".45"/>',
+    '<circle r="59" fill="none" stroke="#8a8f9a" stroke-width=".7" stroke-dasharray="3 4" opacity=".7"/>',
+    '<path d="'+arcPath(114,58,122)+'" fill="none" stroke="#f5a524" stroke-width="2" stroke-dasharray="2 3" opacity=".8"/>',
+    '<text y="-74" text-anchor="middle" font-size="9" fill="#6b707b" class="bsZ" data-z="artEdge"></text>',
+    '<text y="4" text-anchor="middle" font-size="10" fill="#6b707b" class="bsZ" data-z="artCenter"></text>',
+    '<text y="-108" text-anchor="middle" font-size="8.5" fill="#cfd3da" class="bsZ" data-z="artRim"></text>',
+    '<text y="116" text-anchor="middle" font-size="8.5" fill="#f5c46b" class="bsZ" data-z="artSide"></text>',
+    '<circle id="bsFl" r="98" fill="url(#bsFlash)" opacity="0" style="mix-blend-mode:screen"/>',
+    '<g id="bsRip"></g>');
+  svg.innerHTML=h.join(''); bsLabels();
+}
+function bsLabels(){ Array.prototype.forEach.call(document.querySelectorAll('#bsSvg .bsZ'), function(el){ el.textContent=t(el.getAttribute('data-z')); }); }
+function arcPath(r,a0,a1){ // angles in degrees, 0 = right, 90 = bottom (screen y goes down)
+  var p=function(a){ a*=Math.PI/180; return (Math.cos(a)*r).toFixed(1)+' '+(Math.sin(a)*r).toFixed(1); };
+  return 'M'+p(a0)+' A'+r+' '+r+' 0 0 1 '+p(a1);
+}
+function bsPoint(e){ var svg=$('bsSvg'), pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function bsZone(p){
+  var r=Math.hypot(p.x,p.y)/98, ang=Math.atan2(p.y,p.x)*180/Math.PI;
+  if(r>1.18) return null;
+  if(r>=0.97) return (ang>50&&ang<130) ? {art:'side', vel:0.75, r:r} : {art:'rim', vel:0.8, r:r};
+  if(r<0.6) return {art:'center', vel:1-0.35*(r/0.6), r:r};
+  var u=(r-0.6)/0.37; return {art:'edge', vel:0.62-0.5*u, r:r};
+}
+function bsShow(z, p, big){
+  var name = z.art==='edge' && z.vel<0.3 ? 'artGhost' : ART_NAME[z.art];
+  if(BS.roll) name='artRoll'; else if(BS.buzz) name='artBuzz';
+  $('bsArt').textContent=t(name);
+  var fl=$('bsFl'); fl.style.transition='none'; fl.setAttribute('opacity', (z.art==='center'||z.art==='edge')?(0.25+0.6*z.vel)*(big?1:0.5):0);
+  var rim=z.art==='rim'?$('bsRimHi'):z.art==='side'?$('bsSideHi'):null;
+  [$('bsRimHi'),$('bsSideHi')].forEach(function(el){ el.style.transition='none'; el.setAttribute('opacity', el===rim?0.9:0); });
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ [fl,$('bsRimHi'),$('bsSideHi')].forEach(function(el){ el.style.transition='opacity .35s ease-out'; el.setAttribute('opacity',0); }); }); });
+  if(p){ var g=$('bsRip'), c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',4); c.setAttribute('fill','none');
+    c.setAttribute('stroke', z.art==='side'||z.art==='rim' ? '#ffcf6b' : '#ffffff'); c.setAttribute('stroke-width',2.5);
+    c.style.transition='r .4s ease-out, opacity .4s ease-out'; c.style.opacity=0.9; g.appendChild(c);
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ c.setAttribute('r', 10+22*z.vel); c.style.opacity=0; }); });
+    setTimeout(function(){ c.remove(); }, 450); }
+}
+function openBigSnare(){
+  buildBigSnare(); bsLabels(); $('bigSnare').hidden=false; $('bsArt').innerHTML='&nbsp;'; loadSnareKit();
+  if(navigator.vibrate) try{ navigator.vibrate(12); }catch(e){}
+}
+function closeBigSnare(){ bsStopAll(); BS.ptrs={}; $('bigSnare').hidden=true; }
+function bsStopAll(){ if(BS.roll){ clearInterval(BS.roll.timer); BS.roll=null; } if(BS.buzz){ clearInterval(BS.buzz.timer); BS.buzz=null; } clearTimeout(BS.holdT); }
+// rolls are scheduled a little ahead on the audio clock, so they stay even even if the screen stutters
+function bsStartRoll(){
+  if(BS.buzz){ clearInterval(BS.buzz.timer); BS.buzz=null; }
+  if(BS.roll) return;
+  var c=ensureCtx(), R={next:c.currentTime+0.02, hand:0};
+  R.timer=setInterval(function(){
+    var ids=Object.keys(BS.ptrs); if(ids.length<2){ clearInterval(R.timer); BS.roll=null; return; }
+    var a=BS.ptrs[ids[0]], b=BS.ptrs[ids[1]], my=(a.p.y+b.p.y)/2, z=bsZone({x:(a.p.x+b.p.x)/2, y:my})||{art:'center',vel:0.6};
+    var rate=8+20*Math.max(0,Math.min(1,(90-my)/180));               // higher on screen = faster (8-28 strokes a second)
+    var art=(z.art==='rim'||z.art==='side')?'center':z.art;
+    while(R.next < c.currentTime+0.1){
+      var acc = R.hand===0 ? 1 : 0.88;                                 // the two hands are never exactly equal
+      playSnare(art, z.vel*acc*(0.9+Math.random()*0.1), R.next, true);
+      R.next += (1/rate)*(1+(Math.random()-0.5)*0.06); R.hand^=1;
+    }
+    GEOM.snare.tapT=performance.now()/1000; GEOM.snare.tapV=0.4+0.5*z.vel;
+    $('bsFl').style.transition='none'; $('bsFl').setAttribute('opacity', 0.25+0.35*z.vel*(0.6+0.4*Math.random()));
+  }, 25);
+  BS.roll=R; $('bsArt').textContent=t('artRoll');
+}
+function bsStartBuzz(id){
+  if(BS.roll||BS.buzz) return;
+  var c=ensureCtx(), B={next:c.currentTime+0.01, id:id, t0:c.currentTime};
+  B.timer=setInterval(function(){
+    var P=BS.ptrs[B.id]; if(!P){ clearInterval(B.timer); BS.buzz=null; return; }
+    var z=bsZone(P.p)||{art:'center',vel:0.6}, art=(z.art==='rim'||z.art==='side')?'center':z.art;
+    while(B.next < c.currentTime+0.08){
+      // a press roll is many tiny bounces: soft, quick and uneven
+      var v=z.vel*(0.32+0.18*Math.random());
+      playSnare(art, v, B.next, true);
+      B.next += 1/34*(0.8+Math.random()*0.4);
+    }
+    $('bsFl').style.transition='none'; $('bsFl').setAttribute('opacity', 0.15+0.2*Math.random());
+  }, 25);
+  BS.buzz=B; $('bsArt').textContent=t('artBuzz');
+}
+(function(){
+  var svg=$('bsSvg');
+  svg.addEventListener('pointerdown', function(e){
+    e.preventDefault(); try{ svg.setPointerCapture(e.pointerId); }catch(er){}
+    var p=bsPoint(e), z=bsZone(p); if(!z) return;
+    BS.ptrs[e.pointerId]={p:p, p0:p, t:performance.now()};
+    playSnare(z.art, z.vel*(0.95+Math.random()*0.05)); bsShow(z, p, true);
+    var n=Object.keys(BS.ptrs).length;
+    clearTimeout(BS.holdT);
+    if(n>=2){ bsStartRoll(); return; }
+    if(z.art==='center'||z.art==='edge'){ var id=e.pointerId; BS.holdT=setTimeout(function(){ if(BS.ptrs[id] && Object.keys(BS.ptrs).length===1) bsStartBuzz(id); }, 300); }
+  });
+  svg.addEventListener('pointermove', function(e){
+    var P=BS.ptrs[e.pointerId]; if(!P) return; P.p=bsPoint(e);
+    if(!BS.buzz && !BS.roll && Math.hypot(P.p.x-P.p0.x,P.p.y-P.p0.y)>8) clearTimeout(BS.holdT);
+  });
+  function up(e){ delete BS.ptrs[e.pointerId]; var n=Object.keys(BS.ptrs).length;
+    if(n<2 && BS.roll){ clearInterval(BS.roll.timer); BS.roll=null; }
+    if(BS.buzz && BS.buzz.id===e.pointerId){ clearInterval(BS.buzz.timer); BS.buzz=null; }
+    if(!n) clearTimeout(BS.holdT); }
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  $('bsClose').addEventListener('click', closeBigSnare);
+  $('bigSnareBtn').addEventListener('click', function(e){ e.stopPropagation(); openBigSnare(); });
+  $('bigSnareBtn').addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+})();
 // ---------------- correcting hits ----------------
 // Corrections are saved per song on this phone and re-applied when the song is opened again.
 // "Send corrections" shares a small file: times, drum labels and each hit's 46-number fingerprint — no audio.
@@ -866,7 +1051,7 @@ function toggleDrum(d){
   hitPadQuiet(d, i<0);
   renderEdit();
 }
-function hitPadQuiet(d, on){ if(!on) return; var id=['kick','snare','hh','hh','t1','t2','ft','ride','c1'][d]; if(id) hitPad(id); }
+function hitPadQuiet(d, on){ if(!on) return; var id=['kick','snare','hh','hh','t1','t2','ft','ride','c1'][d]; if(id==='snare') playSnare('center',0.8); else if(id) hitPad(id); }
 $('editBtn').addEventListener('click', openEdit);
 $('edDone').addEventListener('click', closeEdit);
 $('edPrev').addEventListener('click', function(){ ED.center=Math.max(0,ED.center-1); ED.sel=null; showAt(ED.center); renderEdit(); });
@@ -923,7 +1108,7 @@ $('mixOthers').addEventListener('change', function(){
 window.onLangChange=function(){
   NAMES=t('names'); ED_NAMES=t('edNames'); ED_SHORT=t('edShort'); buildDrumGrid();
   updateInfo(); setMsg(''); if(S.songName) $('fname').textContent=S.songName;
-  S.lastHitIdx=-1; showName(-1); if(!$('editSheet').hidden) renderEdit();
+  S.lastHitIdx=-1; showName(-1); if(!$('editSheet').hidden) renderEdit(); if($('bsSvg').firstChild) bsLabels();
 };
 $('langBtn').addEventListener('click', function(){ setLang(LANG==='he'?'en':'he'); });
 buildKit(); clearTimeline(); paintRange(seekEl); requestAnimationFrame(loop);

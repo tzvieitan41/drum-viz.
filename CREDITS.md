@@ -36,3 +36,9 @@ Please cite Stöter, Uhlich, Liutkus, Mitsufuji, “Open-Unmix — A Reference I
 ## Test audio
 
 The test songs in `test/` are synthesized by `test/synth.js` (no sampled recordings).
+
+## Snare articulations (`sounds/snare-kit.wav`)
+Center hits, rimshots and cross-sticks of the 14x8" aluminum snare from **Frankensnare** by Karoryfer Samples
+(https://github.com/sfzinstruments/karoryfer.frankensnare), released free and open source and listed as
+public domain / CC0-1.0. The top, bottom and overhead microphones were mixed to mono, trimmed and packed into
+one file; `SNK_IDX` in `app.js` lists where each take starts.

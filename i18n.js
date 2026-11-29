@@ -41,7 +41,7 @@ var STR = {
     edShort:['בס','סנר','HH','HH פתוח','טום 1','טום 2','טום רצפה','רייד','קראש']
   },
   en: {
-    appName:'Virtual Drummer', shortName:'Drummer', langBtn:'עב', langBtnAria:'עברית',
+    appName:'DrumSight', shortName:'DrumSight', langBtn:'עב', langBtnAria:'עברית',
     help:'How to use', kit:'Drum kit',
     calTap:'Tap the screen exactly with each click', cancel:'Cancel',
     analyzing:'Analyzing the song…', loading:'Loading the file…', decoding:'Decoding audio…',
@@ -57,7 +57,7 @@ var STR = {
     editHint:'Pick a hit from the list, then mark which drums were really played.', editHintAdd:'Mark the drums of the missed hit. You can also tap them in the picture.',
     listenHit:'▶ Play this hit', addHit:'+ Missed hit here', share:'Send corrections', noHitsHere:'No hits in this part', noHit:'No hit',
     noCorrections:'No corrections to send yet.', shareTitle:'Hit corrections',
-    introTitle:'Welcome to Virtual Drummer',
+    introTitle:'Welcome to DrumSight',
     intro1:'<b>Choose a song or video</b> from your phone. The app separates the drums and finds every hit. The first time you open a song this takes a little while.',
     intro2:'<b>Press ▶</b> and watch the kit play along with the song. "Drums only" and "No drums" change what you hear.',
     intro3:'<b>Tap the drums in the picture</b> to play them yourself, also along with the song.',

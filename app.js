@@ -8,7 +8,7 @@ var GEOM = {
   c1:{cx:150,cy:44,rx:47,ry:38,cym:1},   hh:{cx:117,cy:127,rx:39,ry:31,cym:1},
   t1:{cx:221,cy:78,rx:29,ry:26},         t2:{cx:285,cy:78,rx:26,ry:27},
   ride:{cx:355,cy:73,rx:50,ry:49,cym:1}, c2:{cx:431,cy:77,rx:47,ry:38,cym:1},
-  snare:{cx:197,cy:164,rx:38,ry:35},     kick:{cx:270,cy:157,rx:35,ry:28},
+  snare:{cx:197,cy:164,rx:38,ry:35,sc:1.22},     kick:{cx:270,cy:157,rx:35,ry:28},
   ft:{cx:350,cy:165,rx:42,ry:35}
 };
 var ORDER = ['kick','ft','snare','t1','t2','hh','c1','ride','c2'];     // paint order (cymbals on top)
@@ -41,12 +41,13 @@ function buildKit(){
     h.push('<clipPath id="clip-'+id+'" clipPathUnits="userSpaceOnUse"><ellipse cx="'+g.cx+'" cy="'+g.cy+'" rx="'+(g.rx+1.5)+'" ry="'+(g.ry+1.5)+'"/></clipPath>'); });
   h.push('</defs>');
   h.push('<use href="#photo"/>');
-  ORDER.forEach(function(id){ var g=GEOM[id];
+  ORDER.forEach(function(id){ var g=GEOM[id], sc=g.sc||1, rx=g.rx*sc, ry=g.ry*sc;
     h.push('<g id="p-'+id+'">'+
+      (sc>1 ? '<ellipse cx="'+(g.cx+2)+'" cy="'+(g.cy+5)+'" rx="'+(rx+3)+'" ry="'+(ry+3)+'" fill="#000" opacity=".55" filter="url(#fStickSh)"/>' : '')+
       (id==='hh' ? '<ellipse id="hhGap" cx="'+(g.cx+1)+'" cy="'+(g.cy+2)+'" rx="'+g.rx+'" ry="'+g.ry+'" fill="#000" opacity="0"/>' : '')+
       '<use href="#photo" class="cp" clip-path="url(#clip-'+id+')"/>'+
-      '<ellipse class="fl" cx="'+g.cx+'" cy="'+g.cy+'" rx="'+g.rx+'" ry="'+g.ry+'" fill="url(#'+(g.cym?'gFlashC':'gFlash')+')" opacity="0" style="mix-blend-mode:screen"/>'+
-      '<ellipse class="ring" cx="'+g.cx+'" cy="'+g.cy+'" rx="'+g.rx+'" ry="'+g.ry+'" fill="none" stroke="'+(g.cym?'#ffe9a8':'#ffffff')+'" opacity="0"/>'+
+      '<ellipse class="fl" cx="'+g.cx+'" cy="'+g.cy+'" rx="'+rx+'" ry="'+ry+'" fill="url(#'+(g.cym?'gFlashC':'gFlash')+')" opacity="0" style="mix-blend-mode:screen"/>'+
+      '<ellipse class="ring" cx="'+g.cx+'" cy="'+g.cy+'" rx="'+rx+'" ry="'+ry+'" fill="none" stroke="'+(g.cym?'#ffe9a8':'#ffffff')+'" opacity="0"/>'+
     '</g>'); });
   h.push(shoeSVG('footR')+shoeSVG('footL'));
   h.push(handSVG('L')+handSVG('R'));
@@ -668,15 +669,17 @@ function render(v){
     var tapAge=g.tapT?performance.now()/1000-g.tapT:99;
     if(tapAge<age || !(age>=0)){ age=tapAge; last=tapAge<99?{v:g.tapV}:null; }
     var dur=g.cym?0.75:0.4, a=age/dur, tr='', s=last?last.v:0;
+    var SC=g.sc||1;
     if(last && a<1 && age>=0){
       g.fl.setAttribute('opacity', (g.cym?0.75:0.65)*s*Math.exp(-age/(g.cym?0.2:0.08)));
-      g.ring.setAttribute('rx', g.rx*(1+0.5*a)); g.ring.setAttribute('ry', g.ry*(1+0.5*a));
+      g.ring.setAttribute('rx', g.rx*SC*(1+0.5*a)); g.ring.setAttribute('ry', g.ry*SC*(1+0.5*a));
       g.ring.setAttribute('opacity', Math.max(0,s*(1-a)*0.85)); g.ring.setAttribute('stroke-width', 0.6+3*s*(1-a));
       if(g.cym){ var wob=0.06*s*Math.exp(-age*4.5);
         tr='rotate('+(wob*40*Math.sin(age*30))+' '+g.cx+' '+g.cy+') '+about(g,1+wob*0.5*Math.cos(age*36)); }
-      else tr=about(g, 1+0.035*s*Math.exp(-age/0.05));
+      else tr=about(g, SC*(1+0.035*s*Math.exp(-age/0.05)));
     } else { g.fl.setAttribute('opacity',0); g.ring.setAttribute('opacity',0); }
     if(id==='hh'){ tr=(hatOpen>0.01?'translate('+(-2*hatOpen)+' '+(-5*hatOpen)+') ':'')+tr; $('hhGap').setAttribute('opacity',0.55*hatOpen); }
+    if(!tr && SC!==1) tr=about(g,SC);
     if(tr) g.cp.setAttribute('transform',tr); else g.cp.removeAttribute('transform');
   });
   // feet: right on the kick pedal, left on the hi-hat pedal (down = closed)
@@ -773,7 +776,7 @@ var PAD_D={kick:0,snare:1,hh:2,t1:4,t2:5,ft:6,ride:7,c1:8,c2:9};
 function padAt(clientX, clientY){
   var svg=$('kit'), pt=svg.createSVGPoint(); pt.x=clientX; pt.y=clientY; var p=pt.matrixTransform(svg.getScreenCTM().inverse());
   var best=null, bd=1.15;
-  ORDER.slice().reverse().forEach(function(id){ var g=GEOM[id], d=Math.hypot((p.x-g.cx)/g.rx,(p.y-g.cy)/g.ry); if(d<bd){ bd=d; best=id; } });
+  ORDER.slice().reverse().forEach(function(id){ var g=GEOM[id], sc=g.sc||1, d=Math.hypot((p.x-g.cx)/(g.rx*sc),(p.y-g.cy)/(g.ry*sc)); if(d<bd){ bd=d; best=id; } });
   return best;
 }
 function hitPad(id){
@@ -792,7 +795,7 @@ document.addEventListener('touchend', function(){ loadPads(); }, {once:true, pas
 $('kit').addEventListener('pointerdown', function(e){
   var id=padAt(e.clientX,e.clientY); if(!id) return; e.preventDefault();
   if(!$('editSheet').hidden && ED.sel){ toggleDrum(norm(PAD_D[id])); return; }
-  if(id==='snare'){ playSnare('center', 0.82); armLongPress(e); return; }
+  if(id==='snare'){ var z=kitSnareZone(e.clientX,e.clientY); playSnare(z.art, z.vel); armLongPress(e); return; }
   hitPad(id);
 });
 
@@ -809,7 +812,7 @@ function loadSnareKit(){
   return SNK;
 }
 document.addEventListener('touchend', function(){ loadSnareKit(); }, {once:true, passive:true});
-var ART_NAME={center:'artCenter', edge:'artEdge', ghost:'artGhost', rim:'artRim', side:'artSide', roll:'artRoll', buzz:'artBuzz'};
+var ART_NAME={shot:'artShot', center:'artCenter', edge:'artEdge', ghost:'artGhost', rim:'artRim', side:'artSide', roll:'artRoll', buzz:'artBuzz'};
 // art: center | edge | rim | side.  vel: 0..1.  when: audio-clock time (for rolls scheduled ahead), or now.
 function playSnare(art, vel, when, quiet){
   var c=ensureCtx(); vel=Math.max(0.03, Math.min(1, vel));
@@ -818,6 +821,7 @@ function playSnare(art, vel, when, quiet){
   loadSnareKit().then(function(buf){
     if(!buf){ if(!quiet) hitPad('snare'); return; }
     if(c.state!=='running' && c.state!=='suspended') return;
+    if(art==='shot'){ playStickShot(c, buf, vel, when); return; }
     var set=SNK_IDX[art==='edge'?'center':art], n=set.length;
     // softer hits come from softer recordings (they sound different, not just quieter)
     var li=Math.round(vel*(n-1) + (Math.random()-0.5)*0.5); li=Math.max(0,Math.min(n-1,li));
@@ -840,6 +844,43 @@ function playSnare(art, vel, when, quiet){
   });
 }
 
+// the snare in the kit picture has the same zones as the big snare (like GarageBand): center, edge, rim, cross-stick
+function kitSnareZone(x,y){
+  var svg=$('kit'), pt=svg.createSVGPoint(); pt.x=x; pt.y=y; var p=pt.matrixTransform(svg.getScreenCTM().inverse()), g=GEOM.snare;
+  var dx=(p.x-g.cx)/(g.rx*g.sc), dy=(p.y-g.cy)/(g.ry*g.sc), r=Math.hypot(dx,dy), ang=Math.atan2(dy,dx)*180/Math.PI;
+  if(r>=0.9) return (ang>45&&ang<135) ? {art:'side',vel:0.75} : {art:'rim',vel:0.8};
+  if(r<0.55) return {art:'center', vel:0.92-0.25*r/0.55};
+  return {art:'edge', vel:0.6-0.45*(r-0.55)/0.35};
+}
+// Stick shot: one stick lies on the head and the other strikes it. Wood on wood (a short bright crack,
+// made here), the loose stick slapping the head (a cross-stick take) and the wires answering softly
+// (a quiet center take), all at the same moment.
+var SHOT_CLICK=null;
+function shotClick(c){
+  if(SHOT_CLICK) return SHOT_CLICK;
+  var sr=c.sampleRate, n=Math.floor(sr*0.08), b=c.createBuffer(1,n,sr), d=b.getChannelData(0), lp=0;
+  for(var i=0;i<n;i++){ var t=i/sr, w=Math.random()*2-1;
+    lp+=0.55*(w-lp); var hiN=w-lp;
+    d[i]=0.9*hiN*Math.exp(-t/0.004) + 0.75*Math.sin(2*Math.PI*1850*t)*Math.exp(-t/0.011)
+        + 0.45*Math.sin(2*Math.PI*3150*t+1)*Math.exp(-t/0.007) + 0.35*Math.sin(2*Math.PI*820*t)*Math.exp(-t/0.02);
+    if(t<0.0004) d[i]*=t/0.0004; }
+  SHOT_CLICK=b; return b;
+}
+function playSeg(c, buf, seg, gain, at){
+  var src=c.createBufferSource(), gn=c.createGain(), out=gn; src.buffer=buf; src.playbackRate.value=1+(Math.random()-0.5)*0.012;
+  gn.gain.value=gain; src.connect(gn);
+  if(c.createStereoPanner){ var pn=c.createStereoPanner(); pn.pan.value=-0.12; gn.connect(pn); out=pn; }
+  out.connect(padBus());
+  if(seg) src.start(at, seg[0]/buf.sampleRate, seg[1]/buf.sampleRate); else src.start(at);
+}
+function playStickShot(c, buf, vel, when){
+  var at=Math.max(c.currentTime, when||0), side=SNK_IDX.side, cen=SNK_IDX.center;
+  var sl=side[Math.min(side.length-1, Math.round(vel*(side.length-1)))], sseg=sl.s[Math.floor(Math.random()*sl.s.length)];
+  var cl=cen[1], cseg=cl.s[Math.floor(Math.random()*cl.s.length)];
+  playSeg(c, shotClick(c), null, 0.55*vel+0.15, at);
+  playSeg(c, buf, sseg, Math.min(2.5, 0.42/sl.pk)*(0.4+0.6*vel), at+0.0015);
+  playSeg(c, buf, cseg, 0.55*(0.4+0.6*vel), at+0.003);
+}
 // long-press on the snare in the kit picture opens the big snare
 var LP=null;
 function armLongPress(e){
@@ -878,6 +919,13 @@ function buildBigSnare(){
     '<text y="4" text-anchor="middle" font-size="10" fill="#6b707b" class="bsZ" data-z="artCenter"></text>',
     '<text y="-108" text-anchor="middle" font-size="8.5" fill="#cfd3da" class="bsZ" data-z="artRim"></text>',
     '<text y="116" text-anchor="middle" font-size="8.5" fill="#f5c46b" class="bsZ" data-z="artSide"></text>',
+    '<g id="bsStick" transform="rotate(-18) translate(-6 52)">'+
+      '<rect x="-78" y="2" width="150" height="9" rx="4.5" fill="#000" opacity=".25"/>'+
+      '<path d="M-80 -3.6 L52 -3.2 L68 -1.6 Q76 -2.4 77 0 Q76 2.4 68 1.6 L52 3.2 L-80 3.6 Q-83 0 -80 -3.6Z" fill="#c8945a" stroke="#6e4823" stroke-width=".7"/>'+
+      '<path d="M-78 -2.6 L52 -2.3 L66 -1.1" fill="none" stroke="#f7e0b4" stroke-width="1.3" opacity=".85"/>'+
+      '<rect x="-80" y="-3.6" width="38" height="7.2" rx="3" fill="#8a5a2e" opacity=".45"/>'+
+      '<ellipse cx="74" cy="0" rx="4.6" ry="3.6" fill="#ecd3a6" stroke="#7a5228" stroke-width=".5"/></g>',
+    '<text y="72" text-anchor="middle" font-size="8.5" fill="#8a6a43" class="bsZ" data-z="artShot" transform="rotate(-18) translate(-6 0)"></text>',
     '<circle id="bsFl" r="98" fill="url(#bsFlash)" opacity="0" style="mix-blend-mode:screen"/>',
     '<g id="bsRip"></g>');
   svg.innerHTML=h.join(''); bsLabels();
@@ -889,6 +937,9 @@ function arcPath(r,a0,a1){ // angles in degrees, 0 = right, 90 = bottom (screen 
 }
 function bsPoint(e){ var svg=$('bsSvg'), pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
 function bsZone(p){
+  // on the stick lying on the head? (in its own frame it runs along x from -80 to 77: rotate(-18) translate(-6 52))
+  var a=18*Math.PI/180, qx=Math.cos(a)*p.x-Math.sin(a)*p.y+6, qy=Math.sin(a)*p.x+Math.cos(a)*p.y-52;
+  if(qx>-82 && qx<80 && Math.abs(qy)<10) return {art:'shot', vel:0.85, r:0};
   var r=Math.hypot(p.x,p.y)/98, ang=Math.atan2(p.y,p.x)*180/Math.PI;
   if(r>1.18) return null;
   if(r>=0.97) return (ang>50&&ang<130) ? {art:'side', vel:0.75, r:r} : {art:'rim', vel:0.8, r:r};
@@ -905,7 +956,8 @@ function bsShow(z, p, big){
   requestAnimationFrame(function(){ requestAnimationFrame(function(){ [fl,$('bsRimHi'),$('bsSideHi')].forEach(function(el){ el.style.transition='opacity .35s ease-out'; el.setAttribute('opacity',0); }); }); });
   if(p){ var g=$('bsRip'), c=document.createElementNS('http://www.w3.org/2000/svg','circle');
     c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',4); c.setAttribute('fill','none');
-    c.setAttribute('stroke', z.art==='side'||z.art==='rim' ? '#ffcf6b' : '#ffffff'); c.setAttribute('stroke-width',2.5);
+    c.setAttribute('stroke', z.art==='side'||z.art==='rim'||z.art==='shot' ? '#ffcf6b' : '#ffffff');
+    if(z.art==='shot'){ var st=$('bsStick'); st.style.transition='none'; st.style.opacity='.75'; requestAnimationFrame(function(){ requestAnimationFrame(function(){ st.style.transition='opacity .2s ease-out'; st.style.opacity=''; }); }); } c.setAttribute('stroke-width',2.5);
     c.style.transition='r .4s ease-out, opacity .4s ease-out'; c.style.opacity=0.9; g.appendChild(c);
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ c.setAttribute('r', 10+22*z.vel); c.style.opacity=0; }); });
     setTimeout(function(){ c.remove(); }, 450); }
@@ -925,7 +977,7 @@ function bsStartRoll(){
     var ids=Object.keys(BS.ptrs); if(ids.length<2){ clearInterval(R.timer); BS.roll=null; return; }
     var a=BS.ptrs[ids[0]], b=BS.ptrs[ids[1]], my=(a.p.y+b.p.y)/2, z=bsZone({x:(a.p.x+b.p.x)/2, y:my})||{art:'center',vel:0.6};
     var rate=8+20*Math.max(0,Math.min(1,(90-my)/180));               // higher on screen = faster (8-28 strokes a second)
-    var art=(z.art==='rim'||z.art==='side')?'center':z.art;
+    var art=(z.art==='rim'||z.art==='side'||z.art==='shot')?'center':z.art; if(z.art==='shot') z.vel=0.6;
     while(R.next < c.currentTime+0.1){
       var acc = R.hand===0 ? 1 : 0.88;                                 // the two hands are never exactly equal
       playSnare(art, z.vel*acc*(0.9+Math.random()*0.1), R.next, true);
@@ -941,7 +993,7 @@ function bsStartBuzz(id){
   var c=ensureCtx(), B={next:c.currentTime+0.01, id:id, t0:c.currentTime};
   B.timer=setInterval(function(){
     var P=BS.ptrs[B.id]; if(!P){ clearInterval(B.timer); BS.buzz=null; return; }
-    var z=bsZone(P.p)||{art:'center',vel:0.6}, art=(z.art==='rim'||z.art==='side')?'center':z.art;
+    var z=bsZone(P.p)||{art:'center',vel:0.6}; if(z.art==='shot') z={art:'center',vel:0.6}; var art=(z.art==='rim'||z.art==='side')?'center':z.art;
     while(B.next < c.currentTime+0.08){
       // a press roll is many tiny bounces: soft, quick and uneven
       var v=z.vel*(0.32+0.18*Math.random());

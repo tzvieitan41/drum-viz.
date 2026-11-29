@@ -15,7 +15,7 @@ const {chromium}=require('playwright');
  async function tap(name,fx,fy){ const q=at(fx,fy); const n0=await p.evaluate(()=>__starts.length);
    await p.evaluate(({x,y})=>{ const s=document.getElementById('bsSvg'); const o={pointerId:1,clientX:x,clientY:y,bubbles:true,pointerType:'touch'}; s.dispatchEvent(new PointerEvent('pointerdown',o)); s.dispatchEvent(new PointerEvent('pointerup',o)); },q);
    await p.waitForTimeout(450); const r=await p.evaluate(n=>({n:__starts.length-n, art:document.getElementById('bsArt').textContent, last:__starts.slice(n).map(s=>+s.off.toFixed(2))}),n0); res[name]=r; }
- await tap('center',0,0); await tap('mid',0.45,0); await tap('edge',0,-0.7); await tap('ghost',-0.92,0); await tap('rim',0.75,-0.75); await tap('side',0,1.05);
+ await tap('center',0,0); await tap('mid',0.45,0); await tap('edge',0,-0.7); await tap('ghost',-0.92,0); await tap('rim',0.75,-0.75); await tap('side',0,1.05); await tap('shot',-0.1,0.57);
  await p.screenshot({path:'test/bs-port.png'});
  // one finger held -> buzz
  let n0=await p.evaluate(()=>__starts.length); let q=at(0.1,0.1);
@@ -31,6 +31,12 @@ const {chromium}=require('playwright');
    await p.waitForTimeout(200); res[nm]={art, notesPerSec:await p.evaluate(n=>__starts.length-n,n0)}; }
  await p.waitForTimeout(400); n0=await p.evaluate(()=>__starts.length); await p.waitForTimeout(500); res.afterStop=await p.evaluate(n=>__starts.length-n,n0);
  await p.click('#bsClose'); res.closed=await p.evaluate(()=>document.getElementById('bigSnare').hidden);
+ // kit snare zones (GarageBand style)
+ { const kb=await (await p.$('#kit')).boundingBox(); const k=(x,y)=>({x:kb.x+(x-80)/400*kb.width, y:kb.y+(y-4)/270*kb.height});
+   res.kit={};
+   for(const [nm,x,y] of [['center',197,164],['edge',197+30,164],['rim',197-44,164-8],['side',197,164+41]]){ const q=k(x,y); const n0=await p.evaluate(()=>__starts.length);
+     await p.evaluate(({x,y})=>{ const s=document.getElementById('kit'); const o={pointerId:3,clientX:x,clientY:y,bubbles:true,pointerType:'touch'}; s.dispatchEvent(new PointerEvent('pointerdown',o)); window.dispatchEvent(new PointerEvent('pointerup',o)); },q);
+     await p.waitForTimeout(250); res.kit[nm]=await p.evaluate(n=>__starts.slice(n).map(s=>+s.off.toFixed(1)).join(','),n0); } }
  // long-press on the snare in the kit picture
  const kb=await (await p.$('#kit')).boundingBox(); const sx=kb.x+(197-80)/400*kb.width, sy=kb.y+(164-4)/270*kb.height;
  await p.evaluate(({x,y})=>{ document.getElementById('kit').dispatchEvent(new PointerEvent('pointerdown',{pointerId:9,clientX:x,clientY:y,bubbles:true,pointerType:'touch'})); },{x:sx,y:sy});

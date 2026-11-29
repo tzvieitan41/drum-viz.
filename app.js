@@ -118,7 +118,7 @@ function decode(ab){
 function loadFile(file){
   var token = ++S.fileToken;
   stopAll(); clearTimeline(); setMsg(''); setListen('mix', true);
-  S.stem=null; S.rest=null; S.mix44=null; S.sepOk=false; $('listen').hidden=true;
+  S.stem=null; S.rest=null; S.clean=null; S.remask=null; S.stemOnsets=null; S.mix44=null; S.sepOk=false; $('listen').hidden=true;
   ensureCtx();
   $('fname').textContent = file.name;
   overlay(true,t('loading'),0.02);
@@ -144,7 +144,7 @@ function loadFile(file){
       return toMono(stem).then(function(m){ return runWorker(m.data, m.sr, token, true, 0, 0.5); }).then(function(rs){
         if(token!==S.fileToken) return null;
         return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false, 0.5, 0.5); }).then(function(rm){
-          return rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[]), bpm:rs.bpm||rm.bpm};
+          S.stemOnsets=rs.onsets||[]; return rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[]), bpm:rs.bpm||rm.bpm};
         });
       });
     }).then(function(res){
@@ -234,6 +234,82 @@ function mergeHits(stemHits, mixHits, stemOnsets){
   out.sort(function(a,b){ return a.t-b.t || a.d-b.d; });
   return out;
 }
+// "drums only", cleaned: the separated drum track still carries a little of the voice, bass and instruments,
+// mostly audible between hits. Open the track at every attack the detector found, let it ring as long as that
+// drum rings, and turn it down by 20 dB in between.
+var RING={0:0.14, 1:0.18, 2:0.07, 3:0.45, 4:0.35, 5:0.35, 6:0.4, 7:0.8, 8:1.2, 9:1.2};
+// spectral re-mask, in a background worker: wherever the rest of the song is stronger than the drums at a given
+// frequency and moment, that spot of the drum track is turned down (Wiener mask |D|^2 / (|D|^2 + |R|^2))
+var REMASK_SRC = function(){
+  var N=2048, H=512, win=new Float32Array(N); for(var i=0;i<N;i++) win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+  var rev=new Uint32Array(N), bits=11; for(i=0;i<N;i++){ var r=0,v=i; for(var k=0;k<bits;k++){ r=(r<<1)|(v&1); v>>=1; } rev[i]=r; }
+  var cs=new Float64Array(N/2), sn=new Float64Array(N/2); for(i=0;i<N/2;i++){ cs[i]=Math.cos(2*Math.PI*i/N); sn[i]=Math.sin(2*Math.PI*i/N); }
+  function fft(re,im,inv){ for(var i=0;i<N;i++){ var j=rev[i]; if(j>i){ var t=re[i]; re[i]=re[j]; re[j]=t; t=im[i]; im[i]=im[j]; im[j]=t; } }
+    for(var size=2;size<=N;size<<=1){ var hs=size>>1, step=N/size; for(var s=0;s<N;s+=size){ for(var j2=s,k=0;j2<s+hs;j2++,k+=step){ var l=j2+hs, c=cs[k], si=inv?-sn[k]:sn[k];
+      var tr=re[l]*c+im[l]*si, ti=im[l]*c-re[l]*si; re[l]=re[j2]-tr; im[l]=im[j2]-ti; re[j2]+=tr; im[j2]+=ti; } } } }
+  onmessage=function(e){
+    var d=e.data, out=[], chs=d.drums.length;
+    for(var ch=0;ch<chs;ch++){
+      var x=d.drums[ch], m=d.mix[ch], n=x.length, y=new Float32Array(n), norm=new Float32Array(n);
+      var dr=new Float64Array(N), di=new Float64Array(N), rr=new Float64Array(N), ri=new Float64Array(N);
+      for(var p=-N+H;p<n;p+=H){
+        for(var i=0;i<N;i++){ var q=p+i, xv=(q>=0&&q<n)?x[q]:0, mv=(q>=0&&q<n&&q<m.length)?m[q]:0; dr[i]=xv*win[i]; di[i]=0; rr[i]=(mv-xv)*win[i]; ri[i]=0; }
+        fft(dr,di,false); fft(rr,ri,false);
+        for(i=0;i<N;i++){ var pd=dr[i]*dr[i]+di[i]*di[i], pr=rr[i]*rr[i]+ri[i]*ri[i], g=pd/(pd+pr+1e-12); dr[i]*=g; di[i]*=g; }
+        fft(dr,di,true);
+        for(i=0;i<N;i++){ q=p+i; if(q>=0&&q<n){ y[q]+=dr[i]/N*win[i]; norm[q]+=win[i]*win[i]; } }
+        if(((p/H)|0)%400===0) postMessage({type:'progress', p:(ch+(p+N)/n)/chs});
+      }
+      for(i=0;i<n;i++) if(norm[i]>1e-6) y[i]/=norm[i];
+      out.push(y);
+    }
+    postMessage({type:'done', out:out}, out.map(function(a){return a.buffer;}));
+  };
+};
+function remaskDrums(){
+  return to44k(S.buffer).then(function(mix){
+    var st=S.stem, drums=[new Float32Array(st.getChannelData(0)), new Float32Array(st.getChannelData(1))];
+    return new Promise(function(res){
+      var url=URL.createObjectURL(new Blob(['('+REMASK_SRC.toString()+')()'],{type:'text/javascript'})), w;
+      try{ w=new Worker(url); }catch(e){ return res(null); }
+      w.onmessage=function(e){ var m=e.data;
+        if(m.type==='progress') overlay(true,t('cleaning'),0.05+0.9*m.p);
+        else if(m.type==='done'){ w.terminate(); URL.revokeObjectURL(url); res(m.out); } };
+      w.onerror=function(){ try{w.terminate();}catch(_){} res(null); };
+      w.postMessage({drums:drums, mix:[mix.left,mix.right]}, [drums[0].buffer,drums[1].buffer,mix.left.buffer,mix.right.buffer]);
+    });
+  });
+}
+function gateDrums(L,R,sr){
+  // open the track at every attack, let it ring as long as that drum rings, 20 dB down in between
+  var n=L.length, floor=0.1, env=new Float32Array(n).fill(floor);
+  var on=(S.stemOnsets||[]).slice(); S.hits.forEach(function(h){ on.push(h.t); }); on.sort(function(a,b){return a-b;});
+  var hi=0;
+  on.forEach(function(tt){
+    while(hi<S.hits.length && S.hits[hi].t<tt-0.04) hi++;
+    var dec=0, t0=null;
+    for(var j=hi;j<S.hits.length && S.hits[j].t<=tt+0.04;j++){ dec=Math.max(dec,RING[S.hits[j].d]||0.18); if(t0===null||S.hits[j].t<t0) t0=S.hits[j].t; }
+    if(!dec) dec=0.18; if(t0===null) t0=tt-0.012;
+    var i0=Math.max(0,Math.round((t0-0.01)*sr)), att=Math.round(0.004*sr), tau=dec*sr, end=Math.min(n, i0+att+Math.round(dec*5*sr));
+    for(var i=i0;i<end;i++){ var k=i-i0, g = k<att ? floor+(1-floor)*k/att : floor+(1-floor)*Math.exp(-(k-att)/tau); if(g>env[i]) env[i]=g; }
+  });
+  for(var i=0;i<n;i++){ L[i]*=env[i]; R[i]*=env[i]; }
+}
+function cleanDrumBuffer(){
+  if(S.clean) return Promise.resolve(S.clean);
+  if(S.cleaning) return S.cleaning;
+  overlay(true,t('cleaning'),0.05);
+  var ready = S.remask ? Promise.resolve(S.remask) : remaskDrums().then(function(out){ S.remask=out; return out; });
+  S.cleaning=ready.then(function(out){
+    var st=S.stem, L=out?new Float32Array(out[0]):new Float32Array(st.getChannelData(0)), R=out?new Float32Array(out[1]):new Float32Array(st.getChannelData(1));
+    gateDrums(L,R,st.sampleRate);
+    // the cleanup lowers the drums a little: bring the level back up, without clipping
+    var pk=0; for(var i=0;i<L.length;i++){ var a=Math.abs(L[i]), b=Math.abs(R[i]); if(a>pk) pk=a; if(b>pk) pk=b; }
+    var g=Math.min(1.5, pk>0?0.97/pk:1); if(g>1) for(i=0;i<L.length;i++){ L[i]*=g; R[i]*=g; }
+    S.clean=makeBuffer(L,R,st.sampleRate); S.cleaning=null; overlay(false); return S.clean;
+  }).catch(function(){ S.cleaning=null; overlay(false); return null; });
+  return S.cleaning;
+}
 // "no drums" track = song minus the separated drums, built only when first asked for
 function restBuffer(){
   if(S.rest) return Promise.resolve(S.rest);
@@ -249,9 +325,11 @@ function setListen(mode, silent){
   Array.prototype.forEach.call(document.querySelectorAll('#listen button'), function(b){ b.setAttribute('aria-pressed', b.dataset.mode===mode?'true':'false'); });
   if(silent) return;
   var go=function(){ if(S.playing){ var pos=heardPos(performance.now()); killSrc(); S.playing=false; S.offset=pos; play(); } };
-  if(mode==='rest' && !S.rest){ restBuffer().then(go); } else go();
+  if(mode==='rest' && !S.rest){ restBuffer().then(go); }
+  else if(mode==='drums' && S.stem && !S.clean){ cleanDrumBuffer().then(go); }
+  else go();
 }
-function playBuffer(){ if(LISTEN==='drums' && S.stem) return S.stem; if(LISTEN==='rest' && S.rest) return S.rest; return S.buffer; }
+function playBuffer(){ if(LISTEN==='drums' && S.stem) return S.clean||S.stem; if(LISTEN==='rest' && S.rest) return S.rest; return S.buffer; }
 Array.prototype.forEach.call(document.querySelectorAll('#listen button'), function(b){ b.addEventListener('click', function(){ setListen(b.dataset.mode); }); });
 
 function toMono(buf){
@@ -692,6 +770,7 @@ function loadCorrections(){
 function norm(d){ return d===9?8:d; }
 function groupAt(t){ return S.hits.filter(function(h){ return Math.abs(h.t-t)<0.025; }); }
 function replaceAt(t, set){
+  S.clean=null;
   S.hits=S.hits.filter(function(h){ return Math.abs(h.t-t)>=0.025; });
   set.forEach(function(d){ S.hits.push({t:t, d:d, v:0.85}); });
   S.hits.sort(function(a,b){ return a.t-b.t || a.d-b.d; });

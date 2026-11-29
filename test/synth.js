@@ -30,6 +30,7 @@ function makeSong(bpm, bars){
     }
   }
   // remove snare audio for fill bars: re-render is simpler -> we instead didn't call... (kept simple: snare on beat 4 still sounds)
+  const drumsOnly=x.slice();   // reference for measuring how clean the separated drum track is
   // distractors: bass line (sustained, low) + chord pad (harmonic)
   const notes=[55,55,73.4,65.4];
   for(let bar=0;bar<bars;bar++){ const b0=0.5+bar*4*beat, f=notes[bar%4];
@@ -39,9 +40,9 @@ function makeSong(bpm, bars){
   if(process.env.HARD){ for(let bar=0;bar<bars;bar++){ const b0=0.5+bar*4*beat, f=notes[bar%4];
       for(let e=0;e<8;e++){ const t=b0+e*beat/2+0.011; add(t,(u)=>{ let s=0; for(let h=1;h<8;h++) s+=Math.sin(2*Math.PI*f*h*u)*Math.exp(-u*h/0.35)/h; return 0.55*s*Math.min(1,u/0.002);}, beat*0.5); }
       for(const off of [0,1.5,2,3.5]){ const t=b0+off*beat+0.023; add(t,(u)=>{ let s=0; [f*4,f*5,f*6,f*8,f*10].forEach((ff,k)=>{ const uu=u-k*0.006; if(uu>0) s+=Math.sin(2*Math.PI*ff*uu)*Math.exp(-uu/0.5)+0.4*Math.sin(2*Math.PI*ff*2.01*uu)*Math.exp(-uu/0.25); }); return 0.09*s+0.04*noise()*Math.exp(-u/0.01);}, beat*1.2); } } }
-  let pk=0; for(const v of x) pk=Math.max(pk,Math.abs(v)); for(let i=0;i<n;i++) x[i]*=0.9/pk;
+  let pk=0; for(const v of x) pk=Math.max(pk,Math.abs(v)); for(let i=0;i<n;i++){ x[i]*=0.9/pk; drumsOnly[i]*=0.9/pk; }
   truth.sort((a,b)=>a.t-b.t);
-  return {x, truth};
+  return {x, truth, drumsOnly};
 }
 
 function loadWorker(){

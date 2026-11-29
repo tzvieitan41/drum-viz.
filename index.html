@@ -26,7 +26,9 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2px}
 #info{font-size:12.5px;color:var(--muted);white-space:nowrap}
 #stage{position:relative;background:#000;border:1px solid var(--line);border-radius:18px;overflow:hidden}
-#kit{display:block;width:100%;height:auto;aspect-ratio:412/284;max-height:47vh;margin:0 auto;touch-action:none;cursor:pointer}
+/* phone portrait: the kit runs edge to edge so it is as big as the screen allows */
+@media (max-width:520px) and (orientation:portrait){#stage{margin-inline:-14px;border-radius:0;border-left:0;border-right:0}}
+#kit{display:block;width:100%;height:auto;aspect-ratio:400/270;max-height:50vh;margin:0 auto;touch-action:none;cursor:pointer}
 #drumName{position:absolute;top:6px;right:0;left:0;text-align:center;pointer-events:none}
 #drumName span{display:inline-block;background:rgba(12,14,19,.72);border:1px solid rgba(245,165,36,.45);color:var(--accent2);
   font-weight:700;font-size:17px;padding:5px 14px;border-radius:999px;min-width:96px;transition:opacity .3s}
@@ -165,7 +167,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   <header><h1 data-i18n="appName">מתופף וירטואלי</h1><div class="hdr"><div id="info"></div><button id="langBtn" class="help lang" type="button" data-i18n="langBtn" data-i18n-aria="langBtnAria">EN</button><button id="helpBtn" class="help" type="button" data-i18n-aria="help" aria-label="איך משתמשים">?</button></div></header>
 
   <div id="stage">
-    <svg id="kit" viewBox="74 2 412 284" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-i18n-aria="kit" aria-label="מערכת תופים"></svg>
+    <svg id="kit" viewBox="80 4 400 270" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-i18n-aria="kit" aria-label="מערכת תופים"></svg>
     <div id="drumName"><span class="empty">—</span></div>
     <div id="cal" hidden><div id="calPulse"></div><div id="calText" data-i18n="calTap">הקש על המסך בדיוק עם כל צליל</div><div id="calCount">0 / 16</div><button id="calCancel" type="button" data-i18n="cancel">ביטול</button></div>
     <div id="overlay" hidden><div class="spinner"></div><div id="ovText" data-i18n="analyzing">מנתח את השיר…</div><div id="ovBar"><i></i></div></div>

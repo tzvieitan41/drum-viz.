@@ -17,7 +17,11 @@ var X_OF  = {1:197,2:117,3:117,4:221,5:285,6:350,7:355,8:150,9:431};
 var PREF  = {1:'L',2:'R',3:'R',4:'L',5:'R',6:'R',7:'R',8:'R',9:'R'};
 var PRIO  = {1:0,8:1,9:1,4:2,5:2,6:2,7:3,2:4,3:4};
 var HANDS = { L:{sh:[214,296], rest:[204,180]}, R:{sh:[304,296], rest:[142,142]} };
-var STICK = 92;
+var STICK = 96;
+// each hand strikes its own spot on a drum (left stick on the near-left of the snare, right stick on the
+// far-right), so it is easy to see which hand played; cymbals and the hi-hat use the shared point
+var HOFF = { L:{1:[-11,5],4:[-5,3],5:[-5,3],6:[-8,4]}, R:{1:[11,-5],4:[5,-2],5:[5,-2],6:[8,-3]} };
+function hitPt(k,d){ var p=HITPT[d], o=HOFF[k][d]; return o?[p[0]+o[0],p[1]+o[1]]:p; }
 var KPEDAL = {x:258, y:214}, HPEDAL = {x:155, y:233, rot:-40};
 
 // ---------------- SVG kit built on the photo ----------------
@@ -29,6 +33,9 @@ function buildKit(){
     '<radialGradient id="gFlashC"><stop offset="0" stop-color="#fff6d8" stop-opacity="1"/><stop offset=".5" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>'+
     '<radialGradient id="gSkin" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#e7bb98"/><stop offset=".7" stop-color="#c48d68"/><stop offset="1" stop-color="#94603f"/></radialGradient>'+
     '<radialGradient id="gSleeve" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#2a2f39"/><stop offset="1" stop-color="#0c0e12"/></radialGradient>'+
+    '<filter id="fStickSh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>'+
+    '<radialGradient id="gBead" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff8e8"/><stop offset=".55" stop-color="#e9cf9f"/><stop offset="1" stop-color="#a77a45"/></radialGradient>'+
+    '<radialGradient id="gSpark"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".4" stop-color="#fff4d6" stop-opacity=".7"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>'+
     '<linearGradient id="gShoe" x1="0" x2="1"><stop offset="0" stop-color="#0b0c0f"/><stop offset=".5" stop-color="#2a2e37"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>');
   ORDER.forEach(function(id){ var g=GEOM[id];
     h.push('<clipPath id="clip-'+id+'" clipPathUnits="userSpaceOnUse"><ellipse cx="'+g.cx+'" cy="'+g.cy+'" rx="'+(g.rx+1.5)+'" ry="'+(g.ry+1.5)+'"/></clipPath>'); });
@@ -54,12 +61,15 @@ function shoeSVG(id){
     '<path d="M-6 8 C-6 15 6 15 6 8" fill="none" stroke="#4a505c" stroke-width=".8"/></g></g>';
 }
 function handSVG(k){
-  // sticks only: a wooden stick with a shadow on the kit and a rounded tip
+  // a hickory drumstick seen from above: blurred shadow on the kit, tapered wooden shaft with a lit edge
+  // and a dark edge, a lacquered grip end, and a round bead tip; a small burst at the tip on each hit
   return '<g id="hand'+k+'">'+
-    '<line class="shadow" stroke="#000" stroke-width="4" stroke-linecap="round" opacity=".4"/>'+
-    '<line class="stick" stroke="#c99a5b" stroke-width="4.2" stroke-linecap="round"/>'+
-    '<line class="stickHi" stroke="#f2d9a6" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>'+
-    '<ellipse class="tip" rx="2.6" ry="2.3" fill="#f3e3c2"/></g>';
+    '<path class="shadow" fill="#000" filter="url(#fStickSh)"/>'+
+    '<path class="shaft" fill="#c8945a" stroke="#6e4823" stroke-width=".7" stroke-linejoin="round"/>'+
+    '<path class="grip" fill="#8a5a2e" opacity=".55"/>'+
+    '<path class="lit" fill="#f7e0b4" opacity=".85"/>'+
+    '<ellipse class="bead" fill="url(#gBead)" stroke="#7a5228" stroke-width=".5"/>'+
+    '<circle class="spark" r="1" fill="url(#gSpark)" opacity="0" style="mix-blend-mode:screen"/></g>';
 }
 
 // ---------------- state ----------------
@@ -374,7 +384,7 @@ function assignHands(hits){
   var isDrum=function(d){ return d===1 || (d>=4 && d<=6); };          // snare and toms: the hands' "run" instruments
   var cymT=hits.filter(function(h){ return h.d===2||h.d===3||h.d===7; }).map(function(h){ return h.t; });
   function cymNear(t){ for(var k=0;k<cymT.length;k++){ var d=cymT[k]-t; if(d>0.18) break; if(Math.abs(d)<=0.18 && Math.abs(d)>0.03) return true; } return false; }
-  function push(hand,h){ (hand==='L'?L:R).push({t:h.t,d:h.d}); last[hand]=h.t; if(isDrum(h.d)){ runHand=hand; runT=h.t; } }
+  function push(hand,h){ (hand==='L'?L:R).push({t:h.t,d:h.d,v:h.v}); last[hand]=h.t; if(isDrum(h.d)){ runHand=hand; runT=h.t; } }
   while(i<hits.length){
     var j=i, g=[], t=hits[i].t;
     while(j<hits.length && hits[j].t-t<0.03){ if(hits[j].d!==0) g.push(hits[j]); j++; }
@@ -576,28 +586,57 @@ function ease(u){ u=Math.max(0,Math.min(1,u)); return u*u*(3-2*u); }
 function lerp(a,b,u){ return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u]; }
 function handPose(k, v){
   var arr=S.hands[k], H=HANDS[k], i=adv('h'+k, arr, v), prev=i>0?arr[i-1]:null, next=i<arr.length?arr[i]:null;
-  var fromT = prev?prev.t:-99, prevPt = prev?HITPT[prev.d]:H.rest;
+  var fromT = prev?prev.t:-99, prevPt = prev?hitPt(k,prev.d):H.rest;
   function base(t){ var dt=t-fromT; if(!prev||dt>=0.9) return H.rest; if(dt<0.5) return prevPt; return lerp(prevPt,H.rest,ease((dt-0.5)/0.4)); }
   var pos, h, hover=0.45;
   if(next){
     var ms=Math.max(fromT+0.03, next.t-0.25);
-    pos = v<ms ? base(v) : lerp(base(ms), HITPT[next.d], ease((v-ms)/(next.t-ms)));
+    pos = v<ms ? base(v) : lerp(base(ms), hitPt(k,next.d), ease((v-ms)/(next.t-ms)));
     var gap=next.t-fromT;
     if(gap<0.45){ var amp=Math.max(0.3,Math.min(1,gap/0.3)); h=amp*Math.sin(Math.PI*Math.max(0,Math.min(1,(v-fromT)/gap))); }
     else { var ws=next.t-0.3; if(v<ws) h=hover*Math.min(1,(v-fromT)/0.12);
       else { var u=(v-ws)/0.3; h = u<0.5 ? hover+(1-hover)*Math.sin(Math.PI*u) : Math.sin(Math.PI*u); } }
   } else { pos=base(v); h=hover*Math.min(1,(v-fromT)/0.12); }
-  return {pos:pos, h:Math.max(0,h)};
+  return {pos:pos, h:Math.max(0,h), age:prev?v-prev.t:99, vel:prev?prev.v:0};
+}
+function stickPoly(b, tp, n, wb, wn, from, to, lo, hi){
+  // outline of the tapered shaft between fractions from..to of its length, and between lo..hi across its
+  // width (-1 = one edge, 1 = the other); full width when lo/hi are left out
+  if(lo===undefined){ lo=-1; hi=1; }
+  var st=[0,0.7,0.9,1], wd=[wb,wb*0.86,wn*1.15,wn];
+  function W(f){ for(var i=1;i<st.length;i++) if(f<=st[i]){ var u=(f-st[i-1])/(st[i]-st[i-1]); return wd[i-1]+(wd[i]-wd[i-1])*u; } return wn; }
+  var fs=[from]; st.forEach(function(f){ if(f>from&&f<to) fs.push(f); }); fs.push(to);
+  function pt(f,s){ var w=W(f)/2*s; return (b[0]+(tp[0]-b[0])*f+n[0]*w).toFixed(1)+' '+(b[1]+(tp[1]-b[1])*f+n[1]*w).toFixed(1); }
+  var P=fs.map(function(f){ return pt(f,hi); }).concat(fs.slice().reverse().map(function(f){ return pt(f,lo); }));
+  return 'M'+P.join('L')+'Z';
 }
 function drawHand(k, pose){
-  var g=$('hand'+k), sh=HANDS[k].sh, tip=pose.pos, dx=tip[0]-sh[0], dy=tip[1]-sh[1], dist=Math.hypot(dx,dy)||1, ux=dx/dist, uy=dy/dist;
-  // the stick points back toward the drummer; a raised stick looks shorter from above and its tip sits higher than its shadow
-  var len=STICK*(1-0.28*pose.h), butt=[tip[0]-ux*len, tip[1]-uy*len], ptip=[tip[0], tip[1]+pose.h*3-pose.h*6];
-  setLine(g.querySelector('.shadow'), [butt[0]+3,butt[1]+5], [tip[0]+2+pose.h*5, tip[1]+3+pose.h*8]);
-  g.querySelector('.shadow').setAttribute('opacity', 0.45-0.25*pose.h);
-  setLine(g.querySelector('.stick'), butt, ptip);
-  setLine(g.querySelector('.stickHi'), [butt[0]-0.8,butt[1]-0.6], [ptip[0]-0.8,ptip[1]-0.6]);
-  var t=g.querySelector('.tip'); t.setAttribute('cx',ptip[0]); t.setAttribute('cy',ptip[1]);
+  var g=$('hand'+k), sh=HANDS[k].sh, tip=pose.pos, h=pose.h, dx=tip[0]-sh[0], dy=tip[1]-sh[1], dist=Math.hypot(dx,dy)||1, ux=dx/dist, uy=dy/dist;
+  if(!g.parts) g.parts={sh:g.querySelector('.shadow'), shaft:g.querySelector('.shaft'), grip:g.querySelector('.grip'), lit:g.querySelector('.lit'), bead:g.querySelector('.bead'), spark:g.querySelector('.spark')};
+  var q=g.parts;
+  // seen from above, a raised stick looks shorter, comes toward the camera (thicker) and its tip moves up the
+  // screen away from its shadow; on the drum the tip sits exactly on the hit point
+  var len=STICK*(1-0.3*h), zoom=1+0.45*h, lift=[-1.5*h, -9*h];
+  var ptip=[tip[0]+lift[0], tip[1]+lift[1]], butt=[ptip[0]-ux*len, ptip[1]-uy*len], n=[-uy, ux];
+  var wb=5.6*zoom, wn=2.6*zoom;
+  q.shaft.setAttribute('d', stickPoly(butt, ptip, n, wb, wn, 0, 1));
+  q.grip.setAttribute('d', stickPoly(butt, ptip, n, wb*0.98, wn, 0, 0.26));
+  // light comes from the upper left: the lit strip sits on whichever edge faces it
+  var side = (n[0]*-0.6 + n[1]*-0.8) > 0 ? 1 : -1;
+  q.lit.setAttribute('d', stickPoly(butt, ptip, n, wb, wn, 0.03, 0.93, side>0?0.2:-0.8, side>0?0.8:-0.2));
+  q.bead.setAttribute('cx', ptip[0]); q.bead.setAttribute('cy', ptip[1]);
+  q.bead.setAttribute('rx', 3.0*zoom); q.bead.setAttribute('ry', 2.6*zoom);
+  q.bead.setAttribute('transform', 'rotate('+(Math.atan2(uy,ux)*180/Math.PI)+' '+ptip[0]+' '+ptip[1]+')');
+  // shadow: lands on the drum below the stick, drifts further and fades as the stick rises
+  var so=[2+4*h, 4+11*h];
+  q.sh.setAttribute('d', stickPoly([butt[0]+so[0]*0.6,butt[1]+so[1]*0.6], [tip[0]+so[0],tip[1]+so[1]], n, 6, 3.4, 0, 1));
+  q.sh.setAttribute('opacity', (0.55-0.3*h).toFixed(2));
+  // impact burst at the hit point, brief and scaled by how hard the hit was
+  var a=pose.age;
+  if(a>=0 && a<0.16){ var u=a/0.16, s=0.5+0.5*(pose.vel||0.7);
+    q.spark.setAttribute('cx', tip[0]); q.spark.setAttribute('cy', tip[1]);
+    q.spark.setAttribute('r', (5+9*u)*s); q.spark.setAttribute('opacity', ((1-u)*(1-u)*0.95).toFixed(2)); }
+  else q.spark.setAttribute('opacity', 0);
 }
 function setLine(el,a,b){ el.setAttribute('x1',a[0]); el.setAttribute('y1',a[1]); el.setAttribute('x2',b[0]); el.setAttribute('y2',b[1]); }
 function kickPress(v){

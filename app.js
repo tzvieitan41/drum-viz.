@@ -146,7 +146,7 @@ function loadFile(file){
       if(token!==S.fileToken) return;
       var src = stem || buf;
       if(stem){ S.stem=stem; S.sepOk=true; $('listen').hidden=false; }
-      else setMsg(t('sepFailed'));
+      else { setMsg(t('sepFailed')); if(window.reportProblem) reportProblem('separation', S.sepWhy||'unknown', true, t('sepFailed')); }
       // 2) find every hit in the drum track
       overlay(true,t('analyzing'),0.05);
       if(!stem) return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false); });
@@ -164,7 +164,7 @@ function loadFile(file){
     });
   }).catch(function(err){
     if(token!==S.fileToken) return;
-    overlay(false); setMsg(t('openFailed')+(err && err.message || err));
+    overlay(false); setMsg(t('openFailed')+(err && err.message || err)); if(window.reportProblem) reportProblem('open file', err, true, t('openFailed')+(err && err.message || err));
   });
 }
 
@@ -205,7 +205,7 @@ function makeBuffer(left,right,sr){
   var b=S.ctx.createBuffer(2,left.length,sr); b.getChannelData(0).set(left); b.getChannelData(1).set(right); return b;
 }
 function separateDrums(buf, token){
-  if(!window.Worker || !window.WebAssembly) return Promise.resolve(null);
+  if(!window.Worker || !window.WebAssembly){ S.sepWhy='no Worker/WebAssembly'; return Promise.resolve(null); }
   var key=songKey(buf), dbP=stemDB();
   overlay(true,t('separating'),0.05);
   return dbP.then(function(db){ return stemGet(db,key).then(function(c){ return {db:db,cached:c}; }); }).then(function(o){
@@ -213,19 +213,19 @@ function separateDrums(buf, token){
     return to44k(buf).then(function(mix){
       if(token!==S.fileToken) return null;
       return new Promise(function(res){
-        var w; try{ w=new Worker('separator-worker.js'); }catch(e){ return res(null); }
+        var w; try{ w=new Worker('separator-worker.js'); }catch(e){ S.sepWhy='worker: '+e.message; return res(null); }
         S.sepWorker=w;
         w.onmessage=function(e){ var m=e.data;
           if(token!==S.fileToken){ w.terminate(); return res(null); }
           if(m.type==='progress') overlay(true, m.progress<0.18?t('loadingModel'):t('separating'), 0.05+0.75*m.progress);
           else if(m.type==='done'){ w.terminate(); S.sepWorker=null; stemPut(o.db,key,{left:m.left,right:m.right,sampleRate:m.sampleRate}); res(makeBuffer(m.left,m.right,m.sampleRate)); }
-          else if(m.type==='error'){ w.terminate(); S.sepWorker=null; console.warn('separation failed',m.message); res(null); }
+          else if(m.type==='error'){ w.terminate(); S.sepWorker=null; console.warn('separation failed',m.message); S.sepWhy='model: '+m.message; res(null); }
         };
-        w.onerror=function(e){ try{w.terminate();}catch(_){} console.warn('separator worker error',e.message); res(null); };
+        w.onerror=function(e){ try{w.terminate();}catch(_){} console.warn('separator worker error',e.message); S.sepWhy='worker error: '+e.message; res(null); };
         w.postMessage({id:token,left:mix.left,right:mix.right},[mix.left.buffer,mix.right.buffer]);
       });
     });
-  }).catch(function(e){ console.warn('separation unavailable',e); return null; });
+  }).catch(function(e){ console.warn('separation unavailable',e); S.sepWhy='unavailable: '+(e&&e.message||e); return null; });
 }
 // kick / snare / hi-hat from the drum track; toms and cymbals from the full song.
 // Where the full song hears a tom, a snare or kick the drum track placed at that moment is the same tom.
@@ -564,7 +564,7 @@ function startLive(file){
   el.onloadedmetadata=function(){ S.duration=el.duration||0; overlay(false); enableControls(true); updateInfo();
     setMsg(t('liveMode')); };
   el.onended=function(){ S.playing=false; setPlayIcon(); };
-  el.onerror=function(){ overlay(false); setMsg(t('unsupported')); };
+  el.onerror=function(){ overlay(false); setMsg(t('unsupported')); if(window.reportProblem) reportProblem('media element', (el.error&&el.error.code)||'', true, t('unsupported')); };
   S.live={prev:[0,0,0], mean:[0.05,0.05,0.05], last:[-9,-9,-9]};
 }
 function clearLiveHits(){ S.hits=[]; buildTimeline(); }

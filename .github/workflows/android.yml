@@ -1,21 +1,25 @@
 # Builds the Android app on GitHub's servers whenever main changes (or on demand from the Actions tab).
-# Results are attached to the run as "drumsight-android": a debug APK to install on a phone for testing,
-# and the AAB bundle for Google Play.
+#  - "drumsight-android" (attached to the run): debug APK + AAB bundle for Google Play
+#  - release "android-test": the test APK at a fixed link, to install on Android phones
+#  - a second job installs the APK on an Android emulator, opens it, and saves a screenshot and the
+#    app log to the branch "ci-shots" so they can be checked without downloading anything
 name: Android app
 on:
   push:
     branches: [main]
     paths-ignore: ['test/**', 'tools/**', '**.md']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - name: Install Capacitor
         run: npm install --no-audit --no-fund
@@ -30,10 +34,50 @@ jobs:
           DRUMSIGHT_KEY_ALIAS: ${{ secrets.DRUMSIGHT_KEY_ALIAS }}
           DRUMSIGHT_KEY_PASSWORD: ${{ secrets.DRUMSIGHT_KEY_PASSWORD }}
         run: bash scripts/build-android.sh
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/DrumSight-test.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/DrumSight.aab
+          ls -la out
       - uses: actions/upload-artifact@v4
+        with: { name: drumsight-android, path: out/, retention-days: 30 }
+      - name: Test APK at a fixed link (release "android-test")
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          NOTE="Test build ${{ github.run_number }} from $(git rev-parse --short HEAD). Install on an Android phone: download DrumSight-test.apk and open it (allow installing from this source)."
+          if gh release view android-test >/dev/null 2>&1; then
+            gh release upload android-test out/DrumSight-test.apk --clobber
+            gh release edit android-test --notes "$NOTE"
+          else
+            gh release create android-test out/DrumSight-test.apk --prerelease --title "DrumSight Android test build" --notes "$NOTE"
+          fi
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: drumsight-android, path: out }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install and open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: drumsight-android
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/bundle/release/app-release.aab
-          retention-days: 30
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/emulator-check.sh
+      - name: Save screenshots and log to branch ci-shots
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          cd shots && git init -q && git checkout -q -b ci-shots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "emulator check, run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots

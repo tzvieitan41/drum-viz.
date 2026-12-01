@@ -1,0 +1,12 @@
+{
+  "appId": "com.drumsight.app",
+  "appName": "DrumSight",
+  "webDir": "www",
+  "backgroundColor": "#0c0e13",
+  "android": {
+    "backgroundColor": "#0c0e13",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

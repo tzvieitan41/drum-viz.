@@ -104,14 +104,23 @@ function istftChannel(reSpec, imSpec, frames, outLen) {
   return y;
 }
 
+async function loadDirect(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('fetch ' + url + ' ' + res.status);
+  return res.arrayBuffer();
+}
 async function loadCached(url) {
-  const cache = await caches.open('drum-models-v1');
+  // inside the Android app the model is already on the phone (served from https://localhost): no copy needed
+  if (self.location.hostname === 'localhost' && self.location.protocol === 'https:') return loadDirect(url);
+  let cache = null;
+  try { cache = await caches.open('drum-models-v1'); } catch (e) { cache = null; }   // some browsers have no cache storage
+  if (!cache) return loadDirect(url);
   const abs = new URL(url, self.location.href).href;
   let res = await cache.match(abs);
   if (!res) {
     res = await fetch(url);
     if (!res.ok) throw new Error('fetch ' + url + ' ' + res.status);
-    await cache.put(abs, res.clone());
+    try { await cache.put(abs, res.clone()); } catch (e) { /* storage full or blocked: still works, just not saved */ }
   }
   return res.arrayBuffer();
 }

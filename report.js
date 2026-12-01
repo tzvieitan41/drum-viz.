@@ -45,7 +45,7 @@
   }
   function report(){
     var f=features(), fs=[]; for(var k in f) fs.push(k+(f[k]?'✓':'✗'));
-    var lines=['DrumSight problem report', 'when: '+new Date().toISOString(), 'page: '+location.href,
+    var lines=['DrumSight problem report'+(window.Capacitor?' (Android app)':''), 'when: '+new Date().toISOString(), 'page: '+location.href,
       'browser: '+browserName(), 'ua: '+UA, 'screen: '+screen.width+'x'+screen.height+' @'+(window.devicePixelRatio||1),
       'features: '+fs.join(' ')];
     for(var i=0;i<probs.length&&i<6;i++) lines.push('problem '+(i+1)+': '+probs[i]);
@@ -67,7 +67,7 @@
     send.onclick=function(){ var txt=report();
       if(navigator.share){ navigator.share({title:'DrumSight', text:txt}).catch(function(){}); return; }
       copy(txt); };
-    if(isAndroid && !isRealChrome){
+    if(isAndroid && !isRealChrome && !window.Capacitor){
       var ch=el('button',bcss+'background:#2b3140;color:#fff',tr('chrome')); ch.type='button'; row.appendChild(ch);
       ch.onclick=openInChrome;
     }
@@ -119,6 +119,6 @@
     if(!ov || ov.hidden){ lastT=Date.now(); lastP=null; return; }
     var p=(bar&&bar.style.width)+'|'+((document.getElementById('ovText')||{}).textContent||'');
     if(p!==lastP){ lastP=p; lastT=Date.now(); return; }
-    if(!stallShown && Date.now()-lastT>120000){ stallShown=true; window.reportProblem('stall', p, true, tr('stall')+' '+(isAndroid&&!isRealChrome?tr('tryChrome'):'')); }
+    if(!stallShown && Date.now()-lastT>120000){ stallShown=true; window.reportProblem('stall', p, true, tr('stall')+' '+(isAndroid&&!isRealChrome&&!window.Capacitor?tr('tryChrome'):'')); }
   }, 5000);
 })();

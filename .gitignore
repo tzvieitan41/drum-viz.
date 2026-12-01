@@ -3,3 +3,6 @@ test/*.wav.json
 test/*.png
 test/real*.json
 test/*.f32
+node_modules/
+www/
+android/

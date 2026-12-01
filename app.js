@@ -1165,6 +1165,25 @@ window.onLangChange=function(){
 $('langBtn').addEventListener('click', function(){ setLang(LANG==='he'?'en':'he'); });
 buildKit(); clearTimeline(); paintRange(seekEl); requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.ctx && S.playing && S.ctx.state!=='running') S.ctx.resume(); });
-if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){
+// ---------------- inside the Android app ----------------
+// The Android app (Capacitor) carries every file inside it, so it needs no offline cache; the phone's
+// back button closes whatever is open, then pauses, then leaves the app.
+var NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+if(NATIVE){
+  document.documentElement.classList.add('native');
+  var CapApp = Capacitor.Plugins && Capacitor.Plugins.App;
+  if(CapApp) CapApp.addListener('backButton', function(){
+    var pc=document.getElementById('problemCard');
+    if(pc && pc.style.display!=='none'){ pc.style.display='none'; return; }
+    if(!$('cal').hidden){ endCal(); return; }
+    if(!$('bigSnare').hidden){ closeBigSnare(); return; }
+    if(!$('editSheet').hidden){ closeEdit(); return; }
+    if(!$('intro').hidden){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} return; }
+    if(!$('diag').hidden){ $('diag').hidden=true; return; }
+    if(S.playing){ pause(); return; }
+    CapApp.exitApp();
+  });
+}
+if(!NATIVE && 'serviceWorker' in navigator && /^https?:/.test(location.protocol)){
   window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
 }

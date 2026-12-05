@@ -659,7 +659,10 @@ function heardPos(perfMs){
 }
 
 // ---------------- playback ----------------
-function enableControls(on){ ['playBtn','stopBtn','seek'].forEach(function(id){ $(id).disabled=!on; }); $('editBtn').disabled=!on || S.mode!=='buffer'; $('practice').hidden=!on || S.mode!=='buffer'; }
+function enableControls(on){ ['playBtn','stopBtn','seek','backBtn','fwdBtn'].forEach(function(id){ $(id).disabled=!on; }); $('editBtn').disabled=!on || S.mode!=='buffer'; $('practice').hidden=!on || S.mode!=='buffer';
+  // once a song is open, the player moves up under the kit and the song picker becomes a small "another song" button
+  document.querySelector('.wrap').classList.toggle('has-song', !!on);
+  var pk=document.querySelector('.file [data-i18n]'); if(pk){ pk.setAttribute('data-i18n', on?'pickOther':'pick'); pk.textContent=t(on?'pickOther':'pick'); } }
 function play(){
   var c=ensureCtx(); if(c.state!=='running') c.resume();
   if(S.mode==='buffer'){
@@ -704,6 +707,14 @@ $('playBtn').addEventListener('click', function(){
   S.playing?pause():play();
 });
 $('stopBtn').addEventListener('click', function(){ stopAll(); });
+function skipBy(d){ if(!S.duration) return; seekTo(heardPos(performance.now())+d); }
+$('backBtn').addEventListener('click', function(){ skipBy(-5); });
+$('fwdBtn').addEventListener('click', function(){ skipBy(5); });
+// settings: sync and calibration, playing along with another app, tempo, about
+function openSettings(){ updateInfo(); $('setSheet').hidden=false; }
+function closeSettings(){ $('setSheet').hidden=true; }
+$('setBtn').addEventListener('click', openSettings); $('setBtn2').addEventListener('click', openSettings);
+$('setDone').addEventListener('click', closeSettings);
 var seekEl=$('seek');
 seekEl.addEventListener('input', function(){ S.seeking=true; $('tCur').textContent=fmt(seekEl.value/1000*S.duration); paintRange(seekEl); });
 seekEl.addEventListener('change', function(){ S.seeking=false; seekTo(seekEl.value/1000*S.duration); });
@@ -726,7 +737,7 @@ function updateInfo(){
 
 // ---------------- tap calibration (finds the real headphone / Bluetooth delay) ----------------
 var CAL=null;
-$('calBtn').addEventListener('click', startCal);
+$('calBtn').addEventListener('click', function(){ closeSettings(); startCal(); });
 $('calCancel').addEventListener('click', function(e){ e.stopPropagation(); endCal(); });
 function startCal(){
   var c=ensureCtx(); if(c.state!=='running') c.resume();
@@ -1400,7 +1411,7 @@ $('edShare').addEventListener('click', function(){
 function showIntro(){ $('intro').hidden=false; }
 $('introOk').addEventListener('click', function(){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} });
 // ---------------- about, privacy and licenses ----------------
-var APP_VERSION='0.10.1';
+var APP_VERSION='0.11.0';
 function openAbout(){
   $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){}
   $('aboutVer').textContent=t('version')+' '+APP_VERSION;
@@ -1409,6 +1420,7 @@ function openAbout(){
   $('about').hidden=false;
 }
 $('aboutBtn').addEventListener('click', openAbout);
+$('setAbout').addEventListener('click', function(){ closeSettings(); openAbout(); });
 $('aboutOk').addEventListener('click', function(){ $('about').hidden=true; });
 $('about').addEventListener('click', function(e){ if(e.target===this) this.hidden=true; });
 $('helpBtn').addEventListener('click', showIntro);
@@ -1457,6 +1469,7 @@ if(NATIVE){
     if(!$('cal').hidden){ endCal(); return; }
     if(!$('bigSnare').hidden){ closeBigSnare(); return; }
     if(!$('editSheet').hidden){ closeEdit(); return; }
+    if(!$('setSheet').hidden){ closeSettings(); return; }
     if(!$('about').hidden){ $('about').hidden=true; return; }
     if(!$('intro').hidden){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} return; }
     if(!$('diag').hidden){ $('diag').hidden=true; return; }

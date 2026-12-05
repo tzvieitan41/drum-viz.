@@ -30,6 +30,20 @@ h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2p
 @media (max-width:520px) and (orientation:portrait){#stage{margin-inline:-14px;border-radius:0;border-left:0;border-right:0}}
 #kit{display:block;width:100%;height:auto;aspect-ratio:400/270;max-height:50vh;margin:0 auto;touch-action:none;cursor:pointer}
 #drumName{position:absolute;top:6px;right:0;left:0;text-align:center;pointer-events:none}
+/* a simpler main screen: settings in a sheet, the player right under the kit once a song is open */
+.gone{display:none!important}
+.help.gear{display:flex;align-items:center;justify-content:center;padding:0} .help.gear svg{width:18px;height:18px}
+#setBtn2{display:none}
+.setSheet{gap:10px} .setInfo{font-size:13px;color:var(--muted);text-align:center} .setInfo:empty{display:none}
+.round.skip{width:52px;height:52px} .round.skip svg{width:26px;height:26px;fill:currentColor}
+.wrap.has-song #stage{order:0} .wrap.has-song .padhint{order:1} .wrap.has-song .progress{order:2} .wrap.has-song .transport{order:3}
+.wrap.has-song #practice{order:4} .wrap.has-song #listen{order:5} .wrap.has-song #msg,.wrap.has-song #soundHint{order:6}
+.wrap.has-song .file{order:7;min-height:46px;font-size:15px;background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:none}
+.wrap.has-song .file svg{width:20px;height:20px;color:var(--accent2)}
+.wrap.has-song #fname{order:8} .wrap.has-song #mySongs{order:9}
+.wrap:not(.has-song) .progress,.wrap:not(.has-song) .transport,.wrap:not(.has-song) #fname{display:none}
+.transport{direction:ltr}   /* time runs left to right, like the seek bar: back on the left, forward on the right */
+.practice .pbtn{font-size:13.5px;padding:0 6px;gap:5px;white-space:nowrap}
 /* the angled view: a kit drawn in code and a lane of the coming hits under it */
 #kit3,#lane{display:none}
 #stage.angle{background:#0b0c10}
@@ -182,7 +196,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 @media (orientation: landscape) and (max-height: 540px){
   body{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));height:100%;overflow:hidden}
   .wrap{max-width:none;height:100%;display:grid;grid-template-columns:minmax(0,1fr) 156px;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:10px;row-gap:8px}
-  header,.padhint,#fname,.sync{display:none}
+  header,.padhint,#fname{display:none}
   #stage{grid-column:1;grid-row:1/6;min-height:0;border-radius:14px}
   #kit{width:100%;height:100%;max-height:none;aspect-ratio:auto}
   .progress{grid-column:1;grid-row:6;gap:8px}
@@ -197,7 +211,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   .mixRow{grid-column:2;grid-row:4;font-size:11px;padding:5px 7px;gap:6px;align-self:start;line-height:1.25}
   .mixRow .sw{width:34px;height:20px} .mixRow .sw::after{width:14px;height:14px} .mixRow input:checked+.sw::after{transform:translateX(-14px)}
   .mixHint{display:none}
-  .practice{grid-column:2;grid-row:5;gap:4px;align-self:start}
+  .practice{grid-column:2;grid-row:4/6;gap:4px;align-self:start;flex-direction:column}
+  #setBtn2{display:flex;position:absolute;top:7px;inset-inline-start:8px;width:32px;height:32px;border-radius:50%;align-items:center;justify-content:center;
+    background:rgba(12,14,19,.72);color:#d7dae3;border:1px solid rgba(255,255,255,.18);z-index:2;padding:0} #setBtn2 svg{width:17px;height:17px}
+  .round.skip{width:40px;height:40px} .round.skip svg{width:21px;height:21px}
   .pbtn{min-height:34px;font-size:12px;padding:0 5px;gap:4px} .pbtn svg{width:15px;height:15px}
   #speedBtn [data-i18n=speed]{display:none}
   .pbtn span{white-space:nowrap;font-size:11px}
@@ -242,7 +259,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 </head>
 <body>
 <div class="wrap">
-  <header><h1 data-i18n="appName">StikkoDrum</h1><div class="hdr"><div id="info"></div><button id="langBtn" class="help lang" type="button" data-i18n="langBtn" data-i18n-aria="langBtnAria">EN</button><button id="helpBtn" class="help" type="button" data-i18n-aria="help" aria-label="איך משתמשים">?</button></div></header>
+  <header><h1 data-i18n="appName">StikkoDrum</h1><div class="hdr"><button id="setBtn" class="help gear" type="button" data-i18n-aria="settings" aria-label="הגדרות"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.3 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button><button id="langBtn" class="help lang" type="button" data-i18n="langBtn" data-i18n-aria="langBtnAria">EN</button><button id="helpBtn" class="help" type="button" data-i18n-aria="help" aria-label="איך משתמשים">?</button></div></header>
 
   <div id="stage">
     <svg id="kit" viewBox="80 4 400 270" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-i18n-aria="kit" aria-label="מערכת תופים"></svg>
@@ -250,14 +267,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <canvas id="lane" role="img" data-i18n-aria="laneAria" aria-label="המכות הבאות"></canvas>
     <div id="drumName"><span class="empty">—</span></div>
     <button id="viewBtn" type="button" data-i18n-aria="viewAria" aria-label="החלפת זווית הצפייה" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z M3 7.5l9 5 9-5 M12 12.5v9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>בזווית</span></button>
+    <button id="setBtn2" class="gear" type="button" data-i18n-aria="settings" aria-label="הגדרות"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.3 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
     <button id="bigSnareBtn" type="button" data-i18n-aria="bigSnare" aria-label="סנר מורחב"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9" fill="none" stroke="currentColor" stroke-width="2"/></svg><span data-i18n="bigSnareShort">סנר</span></button>
     <div id="cal" hidden><div id="calPulse"></div><div id="calText" data-i18n="calTap">הקש על המסך בדיוק עם כל צליל</div><div id="calCount">0 / 16</div><button id="calCancel" type="button" data-i18n="cancel">ביטול</button></div>
     <div id="overlay" hidden><div class="spinner"></div><div id="ovText" data-i18n="analyzing">מנתח את השיר…</div><div id="ovBar"><i></i></div><div id="ovEta" aria-live="polite"></div><button type="button" id="ovCancel" class="ovCancel" hidden data-i18n="cancel">ביטול</button></div>
   </div>
 
   <div class="padhint" data-i18n="padHint">הקש על תוף או מצילה בתמונה כדי לנגן בעצמך</div>
-  <label class="mixRow" id="mixRow"><input type="checkbox" id="mixOthers"><span class="sw" aria-hidden="true"></span><span data-i18n="mixLabel">לנגן עם שיר מאפליקציה אחרת</span></label>
-  <div class="mixHint" id="mixHint" hidden data-i18n="mixHint">הפעל שיר בספוטיפיי או באפליקציה אחרת, וחזור לכאן לתופף. מתג השקט: על צלצול.</div>
 
   <label class="btn file">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
@@ -279,12 +295,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   </div>
 
   <div class="transport">
-    <button class="btn round" id="stopBtn" data-i18n-aria="stop" aria-label="עצור" disabled><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+    <button class="btn round gone" id="stopBtn" data-i18n-aria="stop" aria-label="עצור" disabled><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+    <button class="btn round skip" id="backBtn" data-i18n-aria="back5" aria-label="5 שניות אחורה" disabled><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" font-family="Arial,sans-serif">5</text></svg></button>
     <button class="btn round big" id="playBtn" data-i18n-aria="playPause" aria-label="נגן / השהה" disabled>
       <svg id="icPlay" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
       <svg id="icPause" viewBox="0 0 24 24" style="display:none"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
     </button>
-    <button class="btn round" id="editBtn" data-i18n-aria="edit" aria-label="תיקון מכות" disabled><svg viewBox="0 0 24 24"><path d="M4 17.25V20h2.75L17.8 8.94l-2.75-2.75L4 17.25zm15.71-9.04a1 1 0 0 0 0-1.41l-2.5-2.5a1 1 0 0 0-1.41 0l-1.34 1.34 3.91 3.91 1.34-1.34z"/></svg></button>
+    <button class="btn round skip" id="fwdBtn" data-i18n-aria="fwd5" aria-label="5 שניות קדימה" disabled><svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" font-family="Arial,sans-serif">5</text></svg></button>
   </div>
 
   <div id="practice" class="practice" hidden>
@@ -296,6 +313,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>
       <span id="loopLbl" data-i18n="loop">לופ</span>
     </button>
+    <button type="button" id="editBtn" class="pbtn" data-i18n-aria="edit" aria-label="תיקון מכות" disabled>
+      <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M4 17.25V20h2.75L17.8 8.94l-2.75-2.75L4 17.25zm15.71-9.04a1 1 0 0 0 0-1.41l-2.5-2.5a1 1 0 0 0-1.41 0l-1.34 1.34 3.91 3.91 1.34-1.34z"/></svg>
+      <span data-i18n="editShort">תיקון</span>
+    </button>
   </div>
 
   <div id="listen" class="listen" role="group" data-i18n-aria="listenGroup" aria-label="מה לשמוע" hidden>
@@ -304,12 +325,20 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <button type="button" data-mode="rest" aria-pressed="false" data-i18n="rest">בלי תופים</button>
   </div>
 
+</div>
+
+<div id="setSheet" class="sheet setSheet" hidden role="dialog" data-i18n-aria="settings" aria-label="הגדרות">
+  <div class="sheetHead"><strong data-i18n="settings">הגדרות</strong><button type="button" id="setDone" class="done" data-i18n="done">סיום</button></div>
   <div class="sync">
     <div class="row"><span id="syncTitle" data-i18n="sync">סנכרון</span><span><output id="syncVal">0 ms</output><button id="calBtn" type="button" data-i18n="calBtn">כיול בהקשות</button><button id="syncReset" type="button" data-i18n="reset">איפוס</button></span></div>
     <input type="range" id="sync" min="-200" max="200" step="5" value="0" data-i18n-aria="sync" aria-label="סנכרון">
     <div id="diag" class="diag" hidden></div>
     <div class="hint" data-i18n="syncHint">ימינה = התופים מאחרים · באוזניות בלוטות׳ לחץ "כיול בהקשות"</div>
   </div>
+  <label class="mixRow" id="mixRow"><input type="checkbox" id="mixOthers"><span class="sw" aria-hidden="true"></span><span data-i18n="mixLabel">לנגן עם שיר מאפליקציה אחרת</span></label>
+  <div class="mixHint" id="mixHint" hidden data-i18n="mixHint">הפעל שיר בספוטיפיי או באפליקציה אחרת, וחזור לכאן לתופף. מתג השקט: על צלצול.</div>
+  <div id="info" class="setInfo"></div>
+  <button type="button" id="setAbout" class="aboutLink" data-i18n="aboutLink">אודות, פרטיות ורישיונות</button>
 </div>
 
 <div id="editSheet" class="sheet" hidden role="dialog" data-i18n-aria="editTitle" aria-label="תיקון מכות">

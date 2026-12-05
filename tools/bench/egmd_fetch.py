@@ -83,7 +83,7 @@ def read_midi_notes(data):
             if hi == 0x90 and d2 > 0:
                 events.append((tick, d1, d2))
         pos = end
-    tempos.sort()
+    tempos.sort(key=lambda tv: tv[0])   # stable: a tempo set at tick 0 comes after (and replaces) the default
 
     def tick_to_s(t):
         s, last_tick, last_tempo = 0.0, 0, 500000
@@ -94,6 +94,37 @@ def read_midi_notes(data):
             last_tick, last_tempo = tt, tempo
         return s + (t - last_tick) * last_tempo / (div * 1e6)
     return [(tick_to_s(t), n, v) for t, n, v in sorted(events)]
+
+
+def audio_onsets(x, sr=22050):
+    """Attack times straight from the audio (rises in 5 ms energy), independent of the app's detector."""
+    hop = 110
+    n = len(x) // hop
+    e = np.sqrt((x[:n * hop].reshape(n, hop) ** 2).mean(axis=1) + 1e-12)
+    le = np.log(e + 1e-4)
+    rise = np.maximum(0, le[2:] - le[:-2])
+    thr = max(0.5, np.percentile(rise, 90))
+    out, last = [], -1
+    for i in range(1, len(rise) - 1):
+        if rise[i] > thr and rise[i] >= rise[i - 1] and rise[i] >= rise[i + 1] and i - last > 8:
+            out.append((i + 1) * hop / sr)
+            last = i
+    return np.array(out)
+
+
+def best_shift(labels, onsets):
+    """Some E-GMD files start slightly late compared with their MIDI. Find the constant shift (±80 ms) that
+    lines the notes up with the attacks heard in the audio; keep 0 unless the shift is clearly better."""
+    if len(onsets) < 4 or not labels:
+        return 0.0
+    tt = np.unique(np.round([l[0] for l in labels], 3))
+    def score(s):
+        d = np.abs(onsets[None, :] - (tt[:, None] + s)).min(axis=1)
+        return int((d < 0.008).sum())
+    shifts = np.arange(-0.08, 0.0805, 0.001)
+    sc = np.array([score(s) for s in shifts])
+    b = int(sc.argmax())
+    return float(round(shifts[b], 3)) if sc[b] >= 5 and sc[b] > 1.2 * score(0.0) else 0.0
 
 
 def to_mono_22050(raw):
@@ -179,12 +210,15 @@ def main():
             print('skip', r[c_audio], repr(e)[:160], flush=True)
             continue
         labels = [[round(t, 4), NOTE_CLASS[n], round(v / 127, 3)] for t, n, v in notes if n in NOTE_CLASS]
+        shift = best_shift(labels, audio_onsets(x))
+        if shift:
+            labels = [[round(t + shift, 4), c, v] for t, c, v in labels if t + shift >= 0]
         if a.i16:
             (np.clip(x, -1, 1) * 32767).astype('<i2').tofile(os.path.join(a.out, name + '.i16'))
         else:
             x.tofile(os.path.join(a.out, name + '.f32'))
         json.dump({'labels': labels, 'kit': r[c_kit], 'style': r.get(c_style, '') if c_style else '',
-                   'bpm': r.get(c_bpm, '') if c_bpm else '', 'source': r[c_audio], 'duration': len(x) / 22050},
+                   'bpm': r.get(c_bpm, '') if c_bpm else '', 'source': r[c_audio], 'duration': len(x) / 22050, 'shift': shift},
                   open(os.path.join(a.out, name + '.json'), 'w'))
         ok += 1
         if i % 20 == 0:

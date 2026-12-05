@@ -1,5 +1,6 @@
 # Copies a small E-GMD sample (validation split, 16-bit) to the branch "bench-data", so the detector can be
 # tuned away from the test split that the benchmark reports on. Runs when this file changes, or on demand.
+# v2: tempo map fix and per-file alignment (egmd_fetch.py).
 name: Benchmark data for tuning
 on:
   workflow_dispatch:

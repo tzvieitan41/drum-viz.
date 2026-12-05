@@ -1,0 +1,20 @@
+name: Demo song
+on:
+  push:
+    branches: [demo-gen]
+permissions:
+  contents: write
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.11' }
+      - run: pip install --quiet numpy scipy remotezip && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: python tools/demo/make_demo.py out --n-kits 4 --seconds 60
+      - name: Push the candidates
+        run: |
+          cd out && git init -q -b demo-out && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "demo song candidates"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" demo-out

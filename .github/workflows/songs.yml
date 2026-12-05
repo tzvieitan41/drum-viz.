@@ -40,6 +40,7 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "song benchmark ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bench-results
   rows:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[rows]')
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:

@@ -34,6 +34,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('train'); ap.add_argument('val')
     ap.add_argument('--synthetic', default=None)
+    ap.add_argument('--extra', action='append', default=[], help='more rows as FILE:REPEAT (e.g. songs.csv.gz:2)')
     ap.add_argument('--hidden', default='96,48')
     ap.add_argument('--out', default='model.json')
     a = ap.parse_args()
@@ -45,6 +46,11 @@ def main():
         Xs, Ys, _ = load(a.synthetic)
         Xtr = np.concatenate([Xtr, Xs]); Ytr = np.concatenate([Ytr, Ys])
         print('plus synthetic rows', len(Xs))
+    for spec in a.extra:
+        f, k = (spec.rsplit(':', 1) + ['1'])[:2] if ':' in spec else (spec, '1')
+        Xe, Ye, _ = load(f)
+        Xtr = np.concatenate([Xtr] + [Xe] * int(k)); Ytr = np.concatenate([Ytr] + [Ye] * int(k))
+        print('plus', len(Xe), 'rows from', f, 'x', k)
     # rare drums (toms, open hi-hat, crash) count more, so the network does not just ignore them
     freq = Ytr.mean(0) + 1e-3
     w = 1 + (np.clip(0.05 / freq, 1, 8)[None, :] * Ytr).max(1)

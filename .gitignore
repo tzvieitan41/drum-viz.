@@ -6,3 +6,4 @@ test/*.f32
 node_modules/
 www/
 android/
+__pycache__/

@@ -148,7 +148,7 @@ function loadFile(file, fromList){
   var token = ++S.fileToken;
   S.loading=true; S.ov={};
   stopAll(); clearTimeline(); setMsg(''); setListen('mix', true);
-  S.songId=(typeof fromList==='string'?fromList:songId(file)); S.stem=null; S.rest=null; S.clean=null; S.remask=null; S.stemOnsets=null; S.mix44=null; S.sepOk=false; $('listen').hidden=true;
+  S.songId=(typeof fromList==='string'?fromList:songId(file)); S.loop=null; S.str=[]; if(S.strWorker){ try{S.strWorker.terminate();}catch(e){} S.strWorker=null; } paintLoop(); S.stem=null; S.rest=null; S.clean=null; S.remask=null; S.stemOnsets=null; S.mix44=null; S.sepOk=false; $('listen').hidden=true;
   ensureCtx();
   $('fname').textContent = file.name;
   overlay(true,t('loading'),0.02);
@@ -389,6 +389,102 @@ function remaskDrums(){
     });
   });
 }
+// ---------------- practice: slower without changing pitch, and loop a part ----------------
+// WSOLA time-stretch, in a background worker: the song is cut into overlapping 46 ms pieces that are laid
+// further apart; each piece is shifted a little (up to 9 ms) to line up with the one before it, so the
+// sound keeps its pitch and stays smooth. Both channels use the same shifts.
+var STRETCH_SRC = function(){
+  self.onmessage=function(e){
+    var L=e.data.L, R=e.data.R, rate=e.data.rate, sr=e.data.sr;
+    var N=sr>30000?1024:512, Hs=N/2, Ha=Hs*rate, tol=Math.round(N*0.19), n=L.length;
+    var outLen=Math.ceil(n/rate)+N, oL=new Float32Array(outLen), oR=new Float32Array(outLen), win=new Float32Array(N), i, k;
+    for(i=0;i<N;i++) win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+    var M=new Float32Array(n); for(i=0;i<n;i++) M[i]=L[i]+R[i];
+    var frames=Math.floor((outLen-N)/Hs), prev=0, D=4, Lc=Hs;
+    function corr(a,b,step){ var s=0; for(var j=0;j<Lc;j+=step) s+=M[a+j]*M[b+j]; return s; }
+    for(k=0;k<frames;k++){
+      var target=Math.round(k*Ha), pos=target;
+      if(k>0){
+        var nat=prev+Hs, lo=Math.max(0,target-tol), hi=Math.min(n-N-1,target+tol), best=-Infinity, bp=target;
+        if(nat+Lc<n && hi>lo){
+          for(var d=lo; d<=hi; d+=D){ var c=corr(nat,d,4); if(c>best){best=c;bp=d;} }
+          var lo2=Math.max(lo,bp-D+1), hi2=Math.min(hi,bp+D-1); best=-Infinity;
+          for(d=lo2; d<=hi2; d++){ c=corr(nat,d,2); if(c>best){best=c;pos=d;} }
+        }
+      }
+      if(pos+N>n) break;
+      var o=k*Hs;
+      for(i=0;i<N;i++){ var w=win[i]; oL[o+i]+=L[pos+i]*w; oR[o+i]+=R[pos+i]*w; }
+      prev=pos;
+      if(k%400===0) self.postMessage({type:'progress', p:k/frames});
+    }
+    var len=Math.min(outLen, Math.round(n/rate));
+    self.postMessage({type:'done', L:oL.subarray(0,len).slice(), R:oR.subarray(0,len).slice()});
+  };
+};
+var SPEEDS=[1,0.9,0.75,0.6,0.5], LAND_MQ=window.matchMedia('(orientation: landscape) and (max-height: 540px)');
+if(LAND_MQ.addEventListener) LAND_MQ.addEventListener('change', function(){ paintLoop(); });
+S.rate=1; S.str=[]; S.loop=null;
+function stretchFind(base, rate){ for(var i=0;i<S.str.length;i++) if(S.str[i].base===base && S.str[i].rate===rate) return S.str[i].buf; return null; }
+function stretchedOrPlain(){ var base=playBuffer(), r=S.rate||1; return r===1 ? base : (stretchFind(base,r) || base); }
+function prepareStretch(){
+  var base=playBuffer(), rate=S.rate||1;
+  if(rate===1 || stretchFind(base,rate)) return Promise.resolve(true);
+  var L=new Float32Array(base.getChannelData(0)), R=new Float32Array(base.numberOfChannels>1?base.getChannelData(1):base.getChannelData(0));
+  var label=t('slowing').replace('{n}', Math.round(rate*100)+'%');
+  overlay(true,label,0.02);
+  return new Promise(function(res){
+    var url=URL.createObjectURL(new Blob(['('+STRETCH_SRC.toString()+')()'],{type:'text/javascript'})), w;
+    try{ w=new Worker(url); }catch(e){ overlay(false); return res(false); }
+    S.strWorker=w;
+    w.onmessage=function(e){ var m=e.data;
+      if(m.type==='progress') overlay(true,label,0.02+0.96*m.p);
+      else if(m.type==='done'){ w.terminate(); URL.revokeObjectURL(url); S.strWorker=null;
+        var b=S.ctx.createBuffer(2,m.L.length,base.sampleRate); b.getChannelData(0).set(m.L); b.getChannelData(1).set(m.R);
+        S.str=S.str.filter(function(x){ return x.rate===rate; }).slice(-1);     // keep memory low: this speed only
+        S.str.push({base:base, rate:rate, buf:b}); overlay(false); res(true); } };
+    w.onerror=function(){ try{w.terminate();}catch(_){} S.strWorker=null; overlay(false); res(false); };
+    w.postMessage({L:L, R:R, rate:rate, sr:base.sampleRate}, [L.buffer, R.buffer]);
+  });
+}
+// changing speed or loop while playing: carry on from the same spot of the song
+function restartAt(pos){ var was=S.playing; if(was){ killSrc(); S.playing=false; } S.offset=pos; if(was) play(); }
+function setSpeed(r){
+  var pos=heardPos(performance.now());
+  S.rate=r; $('speedVal').textContent=Math.round(r*100)+'%'; $('speedBtn').classList.toggle('on', r!==1);
+  try{ localStorage.setItem('speed', String(r)); }catch(e){}
+  if(S.mode!=='buffer') return;
+  var was=S.playing; if(was){ killSrc(); S.playing=false; setPlayIcon(); } S.offset=pos;
+  prepareStretch().then(function(ok){ if(!ok){ S.rate=1; $('speedVal').textContent='100%'; $('speedBtn').classList.remove('on'); } if(was) play(); });
+}
+$('speedBtn').addEventListener('click', function(){ var i=SPEEDS.indexOf(S.rate||1); setSpeed(SPEEDS[(i+1)%SPEEDS.length]); });
+// loop: first tap marks the start, second the end, third clears. Both ends move to the nearest hit,
+// slightly before it, so the part starts on a beat and ends just before the next one.
+function snapToHit(t){
+  var best=null, bd=0.2; (S.hits||[]).forEach(function(h){ var d=Math.abs(h.t-t); if(d<bd){ bd=d; best=h.t; } });
+  return Math.max(0, (best===null?t:best)-0.03);
+}
+function paintLoop(){
+  var L=S.loop, band=$('loopBand'), btn=$('loopBtn');
+  btn.setAttribute('aria-pressed', L&&L.b?'true':'false'); btn.classList.toggle('on', !!(L&&!L.b));
+  $('loopLbl').textContent = !L ? t('loop') : (!L.b ? t('loopSetA') : (LAND_MQ.matches?'':t('loopOn')+' ')+'\u2066'+fmt(L.a)+'–'+fmt(L.b)+'\u2069');
+  if(!L || !S.duration){ band.hidden=true; return; }
+  var a=L.a/S.duration, b=(L.b||L.a+0.3)/S.duration;
+  band.hidden=false; band.style.left=(a*100)+'%'; band.style.width=Math.max(0.8,(b-a)*100)+'%';
+}
+$('loopBtn').addEventListener('click', function(){
+  if(S.mode!=='buffer') return;
+  var pos=heardPos(performance.now())-S.syncMs/1000*(S.playRate||1);
+  if(!S.loop){ S.loop={a:snapToHit(pos)}; setMsg(t('loopHintA')); }
+  else if(!S.loop.b){
+    var b=snapToHit(pos); if(b<S.loop.a){ var x=S.loop.a; S.loop.a=b; b=x; }
+    if(b-S.loop.a<0.5){ setMsg(t('loopShort')); return; }
+    S.loop.b=b; setMsg(t('loopHintOn')); paintLoop(); restartAt(S.playing ? S.loop.a : S.loop.a); return;
+  } else { var p2=heardPos(performance.now()); S.loop=null; setMsg(''); paintLoop(); restartAt(p2); return; }
+  paintLoop();
+});
+try{ var sp=+localStorage.getItem('speed'); if(SPEEDS.indexOf(sp)>0){ S.rate=sp; $('speedVal').textContent=Math.round(sp*100)+'%'; $('speedBtn').classList.add('on'); } }catch(e){}
+
 function gateDrums(L,R,sr){
   // open the track at every attack, let it ring as long as that drum rings, 20 dB down in between
   var n=L.length, floor=0.1, env=new Float32Array(n).fill(floor);
@@ -540,18 +636,25 @@ function heardCtxAt(perfMs){ return S.clkOff===null ? S.ctx.currentTime : perfMs
 function heardPos(perfMs){
   if(S.mode==='live') return S.media ? S.media.currentTime : 0;
   if(!S.playing) return S.offset;
-  var p=heardCtxAt(perfMs)-S.startCtx+S.offset;
-  return Math.min(S.duration, Math.max(S.offset>0 && p<S.offset ? S.offset : 0, p));
+  // slowed down, an attack sounds a few ms before its exact place (measured in test/stretch.js): the kit follows the sound
+  var r=S.playRate||1, lead=r===1?0:({0.9:0.001,0.75:0.005,0.6:0.006,0.5:0.015}[r]||0);
+  var p=(heardCtxAt(perfMs)-S.startCtx+lead)*r+S.offset, L=S.playLoop;
+  if(L && p>=L.b){ var len=L.b-L.a; p=L.a+((p-L.a)%len); }
+  return Math.min(S.duration, Math.max(S.offset>0 && p<S.offset && !L ? S.offset : 0, p));
 }
 
 // ---------------- playback ----------------
-function enableControls(on){ ['playBtn','stopBtn','seek'].forEach(function(id){ $(id).disabled=!on; }); $('editBtn').disabled=!on || S.mode!=='buffer'; }
+function enableControls(on){ ['playBtn','stopBtn','seek'].forEach(function(id){ $(id).disabled=!on; }); $('editBtn').disabled=!on || S.mode!=='buffer'; $('practice').hidden=!on || S.mode!=='buffer'; }
 function play(){
   var c=ensureCtx(); if(c.state!=='running') c.resume();
   if(S.mode==='buffer'){
-    if(S.offset>=S.duration-0.05) S.offset=0;
-    var src=c.createBufferSource(); src.buffer=playBuffer(); src.connect(c.destination);
-    S.startCtx=c.currentTime+0.08; src.start(S.startCtx, S.offset);
+    if((S.rate||1)!==1 && !stretchFind(playBuffer(), S.rate)){ prepareStretch().then(function(ok){ if(!ok) S.rate=1; play(); }); return; }
+    if(S.offset>=S.duration-0.05 && !(S.loop&&S.loop.b)) S.offset=0;
+    var rate=S.rate||1, src=c.createBufferSource(); src.buffer=stretchedOrPlain(); src.connect(c.destination);
+    var L=S.loop && S.loop.b ? S.loop : null;
+    if(L && (S.offset<L.a || S.offset>=L.b-0.02)) S.offset=L.a;
+    if(L){ src.loop=true; src.loopStart=L.a/rate; src.loopEnd=L.b/rate; }
+    S.startCtx=c.currentTime+0.08; S.playRate=rate; S.playLoop=L; src.start(S.startCtx, S.offset/rate);
     src.onended=function(){ if(S.src===src){ S.src=null; S.playing=false; S.offset=S.duration; setPlayIcon(); } };
     S.src=src; S.playing=true; S.clkOff=null;
   } else if(S.mode==='live'){ S.media.play(); S.playing=true; }
@@ -800,7 +903,8 @@ function loop(ts){
   // what we draw now appears on screen about one frame later, so draw for that moment
   var shown=performance.now()+S.frameMs, pos=heardPos(shown), v;
   if(S.mode==='live'){ v=pos; liveDetect(v); }
-  else v=pos - S.syncMs/1000;
+  else v=pos - S.syncMs/1000*(S.playRate||1);
+  if(S.lastV!=null && v<S.lastV-0.15) resetPointers(); S.lastV=v;
   if(!S.seeking && S.duration){ seekEl.value=Math.round(pos/S.duration*1000); paintRange(seekEl); $('tCur').textContent=fmt(pos); }
   $('tDur').textContent=fmt(S.duration);
   render(v);
@@ -1281,7 +1385,7 @@ $('mixOthers').addEventListener('change', function(){
 window.onLangChange=function(){
   NAMES=t('names'); ED_NAMES=t('edNames'); ED_SHORT=t('edShort'); buildDrumGrid();
   updateInfo(); setMsg(''); if(S.songName) $('fname').textContent=S.songName;
-  S.lastHitIdx=-1; showName(-1); if(!$('editSheet').hidden) renderEdit(); if($('bsSvg').firstChild) bsLabels(); renderSongs();
+  S.lastHitIdx=-1; showName(-1); if(!$('editSheet').hidden) renderEdit(); if($('bsSvg').firstChild) bsLabels(); renderSongs(); paintLoop();
 };
 $('langBtn').addEventListener('click', function(){ setLang(LANG==='he'?'en':'he'); });
 buildKit(); clearTimeline(); paintRange(seekEl); requestAnimationFrame(loop);

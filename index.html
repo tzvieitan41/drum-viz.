@@ -81,6 +81,17 @@ h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2p
 .song .meta{font-size:11px;color:var(--muted)}
 .song .del{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;padding:8px 10px;align-self:stretch}
 #fname{font-size:13px;color:var(--muted);text-align:center;min-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seekWrap{position:relative;flex:1;display:flex;align-items:center}
+.seekWrap input{flex:1;width:100%}
+#loopBand{position:absolute;top:50%;height:14px;transform:translateY(-50%);background:rgba(245,165,36,.28);border:1.5px solid var(--accent);border-radius:5px;pointer-events:none}
+#loopBand[hidden]{display:none}
+.practice{display:flex;gap:8px}
+.practice[hidden]{display:none}
+.pbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;font-size:14px;font-weight:600;padding:0 10px}
+.pbtn svg{width:19px;height:19px;flex:0 0 auto;color:var(--accent2)}
+.pbtn b{color:var(--accent2)}
+.pbtn.on{border-color:var(--accent);background:rgba(245,165,36,.1)}
+.pbtn[aria-pressed="true"]{border-color:var(--accent);background:rgba(245,165,36,.14);color:var(--accent2)}
 .progress{display:flex;align-items:center;gap:10px;direction:ltr}
 .progress span{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);min-width:38px;text-align:center}
 input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:34px;background:transparent;margin:0;direction:ltr;touch-action:none}
@@ -159,7 +170,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 /* ---------- landscape: the kit fills the screen, controls move to a side column ---------- */
 @media (orientation: landscape) and (max-height: 540px){
   body{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));height:100%;overflow:hidden}
-  .wrap{max-width:none;height:100%;display:grid;grid-template-columns:minmax(0,1fr) 138px;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:10px;row-gap:8px}
+  .wrap{max-width:none;height:100%;display:grid;grid-template-columns:minmax(0,1fr) 156px;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:10px;row-gap:8px}
   header,.padhint,#fname,.sync{display:none}
   #stage{grid-column:1;grid-row:1/6;min-height:0;border-radius:14px}
   #kit{width:100%;height:100%;max-height:none;aspect-ratio:auto}
@@ -167,15 +178,19 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   .progress input[type=range]{height:26px}
   .file{grid-column:2;grid-row:1;min-height:44px;font-size:13px;padding:0 6px;gap:6px;line-height:1.15;text-align:center}
   .file svg{width:18px;height:18px;flex:0 0 auto}
-  .transport{grid-column:2;grid-row:2;display:grid;grid-template-columns:1fr 1fr;justify-items:center;gap:8px}
-  .transport #playBtn{grid-column:1/3;grid-row:1}
-  .round{width:50px;height:50px} .round svg{width:22px;height:22px}
-  .round.big{width:66px;height:66px} .round.big svg{width:30px;height:30px}
+  .transport{grid-column:2;grid-row:2;display:flex;justify-content:space-between;align-items:center;gap:4px}
+  .round{width:44px;height:44px} .round svg{width:20px;height:20px}
+  .round.big{width:58px;height:58px} .round.big svg{width:26px;height:26px}
   #listen{grid-column:2;grid-row:3;flex-direction:column;gap:3px}
-  #listen button{min-height:32px;font-size:12.5px}
-  .mixRow{grid-column:2;grid-row:4;font-size:11.5px;padding:6px 8px;gap:6px;align-self:start}
+  #listen button{min-height:28px;font-size:12.5px}
+  .mixRow{grid-column:2;grid-row:4;font-size:11px;padding:5px 7px;gap:6px;align-self:start;line-height:1.25}
   .mixRow .sw{width:34px;height:20px} .mixRow .sw::after{width:14px;height:14px} .mixRow input:checked+.sw::after{transform:translateX(-14px)}
   .mixHint{display:none}
+  .practice{grid-column:2;grid-row:5;gap:4px;align-self:start}
+  .pbtn{min-height:34px;font-size:12px;padding:0 5px;gap:4px} .pbtn svg{width:15px;height:15px}
+  #speedBtn [data-i18n=speed]{display:none}
+  .pbtn span{white-space:nowrap;font-size:11px}
+  #mySongs{display:none}
   #msg,#soundHint{grid-column:2;grid-row:5;align-self:end;font-size:11px}
   #drumName span{font-size:15px;padding:3px 12px}
   .sheet{left:auto;right:0;top:0;bottom:0;margin:0;width:min(380px,55vw);max-width:none;border-radius:0 18px 18px 0;border-top:0;border-inline-end:1px solid var(--line);
@@ -240,7 +255,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
   <div class="progress">
     <span id="tCur">0:00</span>
-    <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled data-i18n-aria="seek" aria-label="מיקום בשיר">
+    <span class="seekWrap"><input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled data-i18n-aria="seek" aria-label="מיקום בשיר"><i id="loopBand" hidden></i></span>
     <span id="tDur">0:00</span>
   </div>
 
@@ -251,6 +266,17 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       <svg id="icPause" viewBox="0 0 24 24" style="display:none"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
     </button>
     <button class="btn round" id="editBtn" data-i18n-aria="edit" aria-label="תיקון מכות" disabled><svg viewBox="0 0 24 24"><path d="M4 17.25V20h2.75L17.8 8.94l-2.75-2.75L4 17.25zm15.71-9.04a1 1 0 0 0 0-1.41l-2.5-2.5a1 1 0 0 0-1.41 0l-1.34 1.34 3.91 3.91 1.34-1.34z"/></svg></button>
+  </div>
+
+  <div id="practice" class="practice" hidden>
+    <button type="button" id="speedBtn" class="pbtn" data-i18n-aria="speedAria" aria-label="מהירות">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 13l4-4"/></svg>
+      <span><span data-i18n="speed">מהירות</span> <b id="speedVal" dir="ltr">100%</b></span>
+    </button>
+    <button type="button" id="loopBtn" class="pbtn" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>
+      <span id="loopLbl" data-i18n="loop">לופ</span>
+    </button>
   </div>
 
   <div id="listen" class="listen" role="group" data-i18n-aria="listenGroup" aria-label="מה לשמוע" hidden>

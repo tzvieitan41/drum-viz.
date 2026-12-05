@@ -65,13 +65,16 @@ function summary(acc) {
   };
 }
 
-const files = fs.readdirSync(dir).filter(f => f.endsWith('.f32')).sort();
+const files = fs.readdirSync(dir).filter(f => /\.(f32|i16)$/.test(f)).sort();
+const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const accs = { rules: newAcc(), network: newAcc(), app: newAcc() };
 const kits = {};
 let secs = 0; const t0 = Date.now();
 files.forEach((f, i) => {
-  const meta = JSON.parse(fs.readFileSync(path.join(dir, f.replace('.f32', '.json'))));
-  const x = new Float32Array(fs.readFileSync(path.join(dir, f)).buffer.slice(0)); secs += x.length / 22050;
+  if (only && !only.test(f)) return;
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, f.replace(/\.(f32|i16)$/, '.json'))));
+  const buf = fs.readFileSync(path.join(dir, f)), ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+  const x = f.endsWith('.i16') ? Float32Array.from(new Int16Array(ab), v => v / 32768) : new Float32Array(ab); secs += x.length / 22050;
   const labels = meta.labels;
   try {
     const rules = run(x.slice(), true, true), net = run(x.slice(), true, false), mix = run(x.slice(), false, false);

@@ -1,0 +1,28 @@
+# Copies a small E-GMD sample (validation split, 16-bit) to the branch "bench-data", so the detector can be
+# tuned away from the test split that the benchmark reports on. Runs when this file changes, or on demand.
+name: Benchmark data for tuning
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bench-data.yml']
+permissions:
+  contents: write
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install --quiet remotezip numpy scipy
+      - name: Fetch validation sample (90 performances, up to 30 s each)
+        run: python3 tools/bench/egmd_fetch.py out --split validation --n 90 --seed 7 --max-dur 30 --i16
+      - name: Publish to branch bench-data
+        run: |
+          cd out && du -sh . && printf 'E-GMD (Google, CC BY 4.0) validation sample for tuning; see tools/bench.\n' > README.txt
+          git init -q && git checkout -q -b bench-data
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "E-GMD validation sample"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bench-data

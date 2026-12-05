@@ -136,6 +136,7 @@ def main():
     ap.add_argument('--n', type=int, default=240)
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--max-dur', type=float, default=45)
+    ap.add_argument('--i16', action='store_true', help='write NAME.i16 (16-bit) instead of NAME.f32, half the size')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     z = open_archive()
@@ -178,7 +179,10 @@ def main():
             print('skip', r[c_audio], repr(e)[:160], flush=True)
             continue
         labels = [[round(t, 4), NOTE_CLASS[n], round(v / 127, 3)] for t, n, v in notes if n in NOTE_CLASS]
-        x.tofile(os.path.join(a.out, name + '.f32'))
+        if a.i16:
+            (np.clip(x, -1, 1) * 32767).astype('<i2').tofile(os.path.join(a.out, name + '.i16'))
+        else:
+            x.tofile(os.path.join(a.out, name + '.f32'))
         json.dump({'labels': labels, 'kit': r[c_kit], 'style': r.get(c_style, '') if c_style else '',
                    'bpm': r.get(c_bpm, '') if c_bpm else '', 'source': r[c_audio], 'duration': len(x) / 22050},
                   open(os.path.join(a.out, name + '.json'), 'w'))

@@ -16,6 +16,8 @@ Only the trained weights ship with the app; the samples used for training do not
 2. `python3 gen.py data/train 420 7 train` and `python3 gen.py data/test 40 999 holdout`
    (the test set uses kits held out of training: Sonic Pi acoustic kit + Drumtraks)
 3. `node feats.js data/train train.csv` and the same for test – runs the app's own detector to get features
+3b. Optional, with real songs: put testers' correction files (`drum-corrections-*.json`) in a folder and run
+   `python3 import_corrections.py folder/*.json`, which writes `corrections.csv`; `train.py` adds those rows.
 4. `python3 train.py` – trains and writes `model.json`; paste it into `index.html` as `var MODEL=…`
 5. `node e2e.js data/test` – end-to-end comparison with the hand-written rules
 

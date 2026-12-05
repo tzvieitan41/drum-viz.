@@ -46,6 +46,9 @@ h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2p
 #calCancel{background:none;border:1px solid var(--line);color:var(--muted);border-radius:10px;font:inherit;font-size:14px;padding:6px 14px;margin-top:6px}
 .spinner{width:42px;height:42px;border-radius:50%;border:4px solid #2c3342;border-top-color:var(--accent);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+#ovEta{font-size:13px;font-weight:400;color:#c9cdd8;min-height:17px}
+.ovCancel{background:rgba(255,255,255,.08);border:1px solid #3a4152;color:#e8eaf0;border-radius:10px;padding:6px 18px;font:inherit;font-size:14px;font-weight:600}
+.ovCancel[hidden]{display:none}
 #ovBar{width:60%;height:6px;background:#2a3040;border-radius:3px;overflow:hidden}
 #ovBar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .btn{appearance:none;border:0;border-radius:14px;background:var(--panel2);color:var(--text);font:inherit;font-weight:700;
@@ -66,6 +69,17 @@ h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2p
 .mixRow input:focus-visible+.sw{outline:2px solid var(--accent2);outline-offset:2px}
 .mixHint{font-size:12px;color:var(--accent2);text-align:center;margin-top:-4px}
 .mixHint[hidden]{display:none}
+#mySongs{margin:2px 0 4px}
+.msHead{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:700;color:var(--text);margin:0 2px 5px}
+.msHead .msNote{font-weight:400;color:var(--muted);font-size:12px}
+.songList{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.songList::-webkit-scrollbar{display:none}
+.song{flex:0 0 auto;display:flex;align-items:center;max-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.song.cur{border-color:var(--accent)}
+.song .open{display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:none;border:0;color:var(--text);font:inherit;padding:7px 4px 7px 11px;min-width:0;text-align:start}
+.song .nm{font-size:13px;font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song .meta{font-size:11px;color:var(--muted)}
+.song .del{background:none;border:0;color:var(--muted);font-size:18px;line-height:1;padding:8px 10px;align-self:stretch}
 #fname{font-size:13px;color:var(--muted);text-align:center;min-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .progress{display:flex;align-items:center;gap:10px;direction:ltr}
 .progress span{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);min-width:38px;text-align:center}
@@ -204,7 +218,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <div id="drumName"><span class="empty">—</span></div>
     <button id="bigSnareBtn" type="button" data-i18n-aria="bigSnare" aria-label="סנר מורחב"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9" fill="none" stroke="currentColor" stroke-width="2"/></svg><span data-i18n="bigSnareShort">סנר</span></button>
     <div id="cal" hidden><div id="calPulse"></div><div id="calText" data-i18n="calTap">הקש על המסך בדיוק עם כל צליל</div><div id="calCount">0 / 16</div><button id="calCancel" type="button" data-i18n="cancel">ביטול</button></div>
-    <div id="overlay" hidden><div class="spinner"></div><div id="ovText" data-i18n="analyzing">מנתח את השיר…</div><div id="ovBar"><i></i></div></div>
+    <div id="overlay" hidden><div class="spinner"></div><div id="ovText" data-i18n="analyzing">מנתח את השיר…</div><div id="ovBar"><i></i></div><div id="ovEta" aria-live="polite"></div><button type="button" id="ovCancel" class="ovCancel" hidden data-i18n="cancel">ביטול</button></div>
   </div>
 
   <div class="padhint" data-i18n="padHint">הקש על תוף או מצילה בתמונה כדי לנגן בעצמך</div>
@@ -217,6 +231,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <input type="file" id="file" accept=".mp3,.m4a,.aac,.wav,.mp4,.mov,.m4v,audio/*,video/*">
   </label>
   <div id="fname" data-i18n="noFile">לא נבחר קובץ</div>
+  <div id="mySongs" hidden>
+    <div class="msHead"><span data-i18n="mySongs">השירים שלי</span><span class="msNote" data-i18n="mySongsNote">נפתחים מיד, בלי לחכות שוב</span></div>
+    <div id="songList" class="songList" role="list"></div>
+  </div>
   <div id="msg"></div>
   <div id="soundHint" class="soundhint" hidden data-i18n="noSound">אין צליל? הקש פעם אחת על המסך. אם עדיין שקט, בדוק שעוצמת הקול לא על אפס.</div>
 
@@ -351,7 +369,10 @@ self.onmessage = function(e){
   try{
     STEM = !!e.data.stem; USE_MODEL = !e.data.noModel;
     var r = analyze(e.data.samples, e.data.sr);
-    self.postMessage({type:'done', hits:r.hits, bpm:r.bpm, onsets:r.onsets, debug:e.data.debug?{ev:self.__ev, frames:self.__frames}:null}); self.__ev=null;
+    // on the drum track, every attack found comes back with its 46 numbers, so a hit the person corrects
+    // (or adds) carries what the classifier saw, which is what retraining needs (never the audio itself)
+    var evs = STEM && self.__ev ? self.__ev.map(function(ev){ return {t:Math.round(ev.t*HOP/SR*10000)/10000, x:ev.x.map(function(v){ return Math.round(v*1e4)/1e4; })}; }) : null;
+    self.postMessage({type:'done', hits:r.hits, bpm:r.bpm, onsets:r.onsets, events:evs, debug:e.data.debug?{ev:self.__ev, frames:self.__frames}:null}); self.__ev=null;
   }catch(err){ self.postMessage({type:'error', message:String(err && err.stack || err)}); }
 };
 function progress(p){ self.postMessage({type:'progress', p:p}); }

@@ -114,7 +114,25 @@ function setMsg(t){ $('msg').textContent = t||''; }
 function overlay(show, text, p){
   $('overlay').hidden=!show; if(text) $('ovText').textContent=text;
   $('ovBar').firstChild.style.width = Math.round((p||0)*100)+'%';
+  // time left: from how fast the bar has moved since this file started (shown once it is worth waiting for)
+  var O=S.ov||(S.ov={}), now=performance.now(), eta='';
+  if(!show){ S.ov={}; $('ovEta').textContent=''; $('ovCancel').hidden=true; return; }
+  // each stage (loading the AI model, separating, finding hits) runs at its own speed: measure from its start
+  if(O.t0==null || (text && text!==O.text)){ O.t0=now; O.p0=p||0; O.text=text||O.text; O.left=null; }
+  var dp=(p||0)-O.p0, el=(now-O.t0)/1000;
+  if(dp>0.04 && el>3){ var left=el*(1-(p||0))/dp; O.left = O.left==null ? left : 0.7*O.left+0.3*left;
+    if(O.left>8){ var m=Math.round(O.left/60); eta = O.left<55 ? t('etaSec').replace('{n}', Math.max(10, Math.round(O.left/5)*5)) : (m<=1 ? t('eta1Min') : t('etaMin').replace('{n}', m)); } }
+  $('ovEta').textContent=eta;
+  $('ovCancel').hidden=!S.loading;
 }
+// stop opening the current song: workers stop, nothing that was still on its way is used
+$('ovCancel').addEventListener('click', function(){
+  S.fileToken++; S.loading=false;
+  if(S.sepWorker){ try{ S.sepWorker.terminate(); }catch(e){} S.sepWorker=null; }
+  if(S.worker){ try{ S.worker.terminate(); }catch(e){} S.worker=null; }
+  overlay(false); S.mode=null; S.buffer=null; S.hits=[]; S.songId=null; clearTimeline(); enableControls(false);
+  $('fname').textContent=t('noFile'); setMsg(t('canceled')); renderSongs();
+});
 function fmt(s){ if(!isFinite(s)||s<0) s=0; var m=Math.floor(s/60), x=Math.floor(s%60); return m+':'+(x<10?'0':'')+x; }
 
 // ---------------- file loading ----------------
@@ -126,10 +144,11 @@ function decode(ab){
     try{ var p = S.ctx.decodeAudioData(ab, res, rej); if(p && p.then) p.then(res,rej); }catch(err){ rej(err); }
   });
 }
-function loadFile(file){
+function loadFile(file, fromList){
   var token = ++S.fileToken;
+  S.loading=true; S.ov={};
   stopAll(); clearTimeline(); setMsg(''); setListen('mix', true);
-  S.stem=null; S.rest=null; S.clean=null; S.remask=null; S.stemOnsets=null; S.mix44=null; S.sepOk=false; $('listen').hidden=true;
+  S.songId=(typeof fromList==='string'?fromList:songId(file)); S.stem=null; S.rest=null; S.clean=null; S.remask=null; S.stemOnsets=null; S.mix44=null; S.sepOk=false; $('listen').hidden=true;
   ensureCtx();
   $('fname').textContent = file.name;
   overlay(true,t('loading'),0.02);
@@ -141,6 +160,7 @@ function loadFile(file){
     if(token!==S.fileToken) return;
     if(!buf || buf.duration<0.5){ startLive(file); return; }
     S.mode='buffer'; S.buffer=buf; S.duration=buf.duration; S.offset=0; S.songKey=songKey(buf); S.songName=file.name;
+    songSave(file, S.songKey, buf.duration, S.songId);
     // 1) separate the drums from the rest of the song (AI model, runs on the phone)
     return separateDrums(buf, token).then(function(stem){
       if(token!==S.fileToken) return;
@@ -152,19 +172,25 @@ function loadFile(file){
       if(!stem) return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false); });
       // two passes: the drum track (kick, snare, hi-hat stay clean of bass and guitar)
       // and the full song (toms and cymbals, which the separation model partly removes)
-      return toMono(stem).then(function(m){ return runWorker(m.data, m.sr, token, true, 0, 0.5); }).then(function(rs){
+      return anaGet(S.songKey).then(function(a){
+        if(a){ S.stemOnsets=a.stemOnsets||[]; S.stemEvents=a.stemEvents||[]; return {hits:a.hits, bpm:a.bpm}; }
+        return toMono(stem).then(function(m){ return runWorker(m.data, m.sr, token, true, 0, 0.5); }).then(function(rs){
         if(token!==S.fileToken) return null;
         return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false, 0.5, 0.5); }).then(function(rm){
-          S.stemOnsets=rs.onsets||[]; return rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[]), bpm:rs.bpm||rm.bpm};
+          S.stemOnsets=rs.onsets||[]; S.stemEvents=rs.events||[];
+          var out = rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[]), bpm:rs.bpm||rm.bpm};
+          if(out && token===S.fileToken) anaPut(S.songKey, {hits:out.hits, bpm:out.bpm, stemOnsets:S.stemOnsets, stemEvents:S.stemEvents});
+          return out;
         });
+      });
       });
     }).then(function(res){
       if(!res || token!==S.fileToken) return;
-      S.hits=res.hits; S.bpm=res.bpm; loadCorrections(); buildTimeline(); overlay(false); enableControls(true); updateInfo();
+      S.loading=false; S.hits=res.hits; S.bpm=res.bpm; loadCorrections(); buildTimeline(); overlay(false); enableControls(true); updateInfo();
     });
   }).catch(function(err){
     if(token!==S.fileToken) return;
-    overlay(false); setMsg(t('openFailed')+(err && err.message || err)); if(window.reportProblem) reportProblem('open file', err, true, t('openFailed')+(err && err.message || err));
+    S.loading=false; overlay(false); setMsg(t('openFailed')+(err && err.message || err)); if(window.reportProblem) reportProblem('open file', err, true, t('openFailed')+(err && err.message || err));
   });
 }
 
@@ -201,6 +227,78 @@ function stemDB(){
 function stemGet(db,key){ return new Promise(function(res){ if(!db) return res(null);
   try{ var q=db.transaction('stems','readonly').objectStore('stems').get(key); q.onsuccess=function(){ res(q.result||null); }; q.onerror=function(){ res(null); }; }catch(e){ res(null); } }); }
 function stemPut(db,key,val){ if(!db) return; try{ db.transaction('stems','readwrite').objectStore('stems').put(val,key); }catch(e){} }
+// ---------------- my songs: the files you opened, kept on the phone so they reopen instantly ----------------
+// Two stores: 'files' (the song file itself, newest first, at most SONG_MAX) and 'analysis' (the hits found,
+// so the detector does not run again). Nothing leaves the phone. Removing a song also removes its drum track.
+var SONG_MAX=12, SONG_MAX_BYTES=80*1024*1024;
+var ANA_VER=(function(){ var x=document.getElementById('dsp'); return 'a1-'+(x?x.textContent.length:0); })();
+var songDBp=null;
+function songDB(){
+  if(songDBp) return songDBp;
+  songDBp=new Promise(function(res){
+    try{ var rq=indexedDB.open('stikkodrum-songs',1);
+      rq.onupgradeneeded=function(){ var d=rq.result; d.createObjectStore('files'); d.createObjectStore('analysis'); };
+      rq.onsuccess=function(){ res(rq.result); }; rq.onerror=function(){ res(null); };
+    }catch(e){ res(null); }
+  });
+  return songDBp;
+}
+function idbReq(store, mode, fn){
+  return songDB().then(function(db){ return new Promise(function(res){
+    if(!db) return res(null);
+    try{ var q=fn(db.transaction(store,mode).objectStore(store)); if(!q){ res(null); return; } q.onsuccess=function(){ res(q.result===undefined?null:q.result); }; q.onerror=function(){ res(null); }; }
+    catch(e){ res(null); } }); });
+}
+function anaGet(key){ return idbReq('analysis','readonly',function(st){ return st.get(key); }).then(function(a){ return a && a.ver===ANA_VER ? a : null; }); }
+function anaPut(key, a){ a.ver=ANA_VER; return idbReq('analysis','readwrite',function(st){ return st.put(a,key); }); }
+function songId(f){ return (f.name||'song')+'|'+(f.size||0)+'|'+(f.lastModified||0); }
+function songList(){ return idbReq('files','readonly',function(st){ return st.getAll ? st.getAll() : null; }).then(function(l){ return (l||[]).sort(function(a,b){ return b.last-a.last; }); }); }
+function songSave(file, key, dur, id){
+  if(!file || !file.size || file.size>SONG_MAX_BYTES) return;
+  id=id||songId(file); var now=Date.now();
+  idbReq('files','readonly',function(st){ return st.get(id); }).then(function(old){
+    var rec=old || {id:id, name:file.name, size:file.size, added:now, file:file};
+    rec.last=now; rec.key=key; rec.dur=dur; S.songId=id;
+    return idbReq('files','readwrite',function(st){ return st.put(rec,id); });
+  }).then(function(){ return songList(); }).then(function(l){
+    l.slice(SONG_MAX).forEach(function(r){ songRemove(r); });
+    renderSongs();
+  });
+}
+function songRemove(rec){
+  var p=[idbReq('files','readwrite',function(st){ return st.delete(rec.id); })];
+  if(rec.key){
+    p.push(idbReq('analysis','readwrite',function(st){ return st.delete(rec.key); }));
+    p.push(stemDB().then(function(db){ if(db) try{ db.transaction('stems','readwrite').objectStore('stems').delete(rec.key); }catch(e){} }));
+  }
+  return Promise.all(p);
+}
+function renderSongs(){
+  songList().then(function(l){
+    var box=$('songList'); box.textContent='';
+    $('mySongs').hidden=!l.length;
+    l.forEach(function(r){
+      var row=document.createElement('div'); row.className='song'+(r.id===S.songId?' cur':''); row.setAttribute('role','listitem');
+      var b=document.createElement('button'); b.type='button'; b.className='open';
+      var nm=document.createElement('span'); nm.className='nm'; nm.textContent=r.name.replace(/\.[^.]+$/,''); b.appendChild(nm);
+      var mt=document.createElement('span'); mt.className='meta'; mt.textContent=fmt(r.dur||0)+' · '+t('ready'); b.appendChild(mt);
+      b.addEventListener('click', function(){
+        idbReq('files','readonly',function(st){ return st.get(r.id); }).then(function(rec){
+          var f=rec && rec.file;
+          if(!f){ setMsg(t('songGone')); songRemove(r).then(renderSongs); return; }
+          if(!(f instanceof File)){ try{ f=new File([f], rec.name, {type:f.type||''}); }catch(e){ f.name=rec.name; } }
+          loadFile(f, r.id);
+        });
+      });
+      var x=document.createElement('button'); x.type='button'; x.className='del'; x.textContent='×'; x.setAttribute('aria-label', t('removeSong')+': '+r.name);
+      x.addEventListener('click', function(){ songRemove(r).then(renderSongs); });
+      row.appendChild(b); row.appendChild(x); box.appendChild(row);
+    });
+  });
+}
+if(navigator.storage && navigator.storage.persist) try{ navigator.storage.persist(); }catch(e){}
+renderSongs();
+
 function makeBuffer(left,right,sr){
   var b=S.ctx.createBuffer(2,left.length,sr); b.getChannelData(0).set(left); b.getChannelData(1).set(right); return b;
 }
@@ -553,6 +651,7 @@ function endCal(){ CAL=null; $('cal').hidden=true; }
 
 // ---------------- live fallback (video whose audio can't be decoded) ----------------
 function startLive(file){
+  S.loading=false;
   var el=$('media'), c=ensureCtx();
   S.mode='live'; S.media=el; S.hits=[]; S.bpm=0; clearTimeline();
   el.src=URL.createObjectURL(file); el.load();
@@ -1044,6 +1143,12 @@ function loadCorrections(){
   $('edCount').textContent=S.corr.length;
 }
 function norm(d){ return d===9?8:d; }
+// the 46 numbers of the drum-track attack nearest to time t (within 40 ms), or null
+function eventFeatures(t){
+  var ev=S.stemEvents||[], best=null, bd=0.04;
+  for(var i=0;i<ev.length;i++){ var d=Math.abs(ev[i].t-t); if(d<bd){ bd=d; best=ev[i]; } }
+  return best ? best.x : null;
+}
 function groupAt(t){ return S.hits.filter(function(h){ return Math.abs(h.t-t)<0.025; }); }
 function replaceAt(t, set){
   S.clean=null;
@@ -1095,6 +1200,7 @@ function toggleDrum(d){
   var i=set.indexOf(d); if(i>=0) set.splice(i,1); else set.push(d);
   if(d===2 && i<0) set=set.filter(function(x){return x!==3;}); if(d===3 && i<0) set=set.filter(function(x){return x!==2;});
   var fx=null; grp.forEach(function(h){ if(h.x && !fx) fx=h.x; });
+  if(!fx) fx=eventFeatures(t);   // a hit from the full-song pass, or a hit the detector missed
   var c=S.corr.filter(function(c){ return Math.abs(c.t-t)<0.025; })[0];
   if(!c){ c={t:Math.round(t*10000)/10000, before:set.length&&i<0?before:before, after:[], x:fx}; S.corr.push(c); }
   c.after=set.slice().sort();
@@ -1117,10 +1223,13 @@ $('edListen').addEventListener('click', function(){
 });
 $('edShare').addEventListener('click', function(){
   if(!S.corr.length){ setMsg(t('noCorrections')); return; }
-  var data={app:'drum-viz', kind:'hit-corrections', version:1, created:new Date().toISOString(),
+  // fill in sound numbers for corrections saved before they were recorded
+  var corr=S.corr.map(function(c){ return c.x ? c : Object.assign({}, c, {x:eventFeatures(c.t)}); });
+  var data={app:'drum-viz', kind:'hit-corrections', version:2, created:new Date().toISOString(), appVersion:APP_VERSION,
+    features:{count:46, about:'per hit: the 46 sound measurements the classifier uses (band levels, decay, spectral shape); no audio'},
     song:{name:S.songName||'', duration:Math.round(S.duration*100)/100, bpm:S.bpm, hits:S.hits.length},
     labels:['kick','snare','hh_closed','hh_open','tom_high','tom_mid','tom_floor','ride','crash'],
-    corrections:S.corr};
+    corrections:corr};
   var name='drum-corrections-'+new Date().toISOString().slice(0,10)+'.json', blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   var file=null; try{ file=new File([blob],name,{type:'application/json'}); }catch(e){}
   if(file && navigator.canShare && navigator.canShare({files:[file]})){
@@ -1172,7 +1281,7 @@ $('mixOthers').addEventListener('change', function(){
 window.onLangChange=function(){
   NAMES=t('names'); ED_NAMES=t('edNames'); ED_SHORT=t('edShort'); buildDrumGrid();
   updateInfo(); setMsg(''); if(S.songName) $('fname').textContent=S.songName;
-  S.lastHitIdx=-1; showName(-1); if(!$('editSheet').hidden) renderEdit(); if($('bsSvg').firstChild) bsLabels();
+  S.lastHitIdx=-1; showName(-1); if(!$('editSheet').hidden) renderEdit(); if($('bsSvg').firstChild) bsLabels(); renderSongs();
 };
 $('langBtn').addEventListener('click', function(){ setLang(LANG==='he'?'en':'he'); });
 buildKit(); clearTimeline(); paintRange(seekEl); requestAnimationFrame(loop);

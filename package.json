@@ -1,8 +1,8 @@
 {
-  "name": "drumsight",
+  "name": "stickview",
   "version": "0.9.0",
   "private": true,
-  "description": "DrumSight: see how the drums of any song are played. Android app wrapper (Capacitor) around the web app in this folder.",
+  "description": "StickView: see how the drums of any song are played. Android app wrapper (Capacitor) around the web app in this folder.",
   "scripts": {
     "www": "bash scripts/build-www.sh",
     "android": "bash scripts/build-android.sh"

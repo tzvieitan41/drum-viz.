@@ -1,6 +1,6 @@
-# DrumSight · מתופף וירטואלי
+# StickView: Drum Visualizer
 
-האפליקציה באוויר / Live: https://tzvieitan41.github.io/drumsight/
+האפליקציה באוויר / Live: https://tzvieitan41.github.io/stickview/
 
 אפליקציית רשת (PWA) לאייפון: בוחרים שיר או וידאו מהטלפון, ומערכת תופים מונפשת מנגנת יחד עם השיר. רואים איזה תוף מקבל מכה, באיזו יד, ומתי.
 

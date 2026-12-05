@@ -7,7 +7,7 @@ var LANG = (function(){
 })();
 var STR = {
   he: {
-    appName:'מתופף וירטואלי', shortName:'מתופף', langBtn:'EN', langBtnAria:'Switch to English',
+    appName:'StickView', shortName:'StickView', langBtn:'EN', langBtnAria:'Switch to English',
     help:'איך משתמשים', kit:'מערכת תופים',
     calTap:'הקש על המסך בדיוק עם כל צליל', cancel:'ביטול',
     analyzing:'מנתח את השיר…', loading:'טוען את הקובץ…', decoding:'מפענח שמע…',
@@ -23,7 +23,7 @@ var STR = {
     editHint:'בחר מכה מהרשימה, ואז סמן אילו תופים באמת נוגנו בה.', editHintAdd:'סמן את התופים של המכה החסרה. אפשר גם להקיש עליהם בתמונה.',
     listenHit:'▶ השמע את המכה', addHit:'+ מכה חסרה כאן', share:'שלח תיקונים', noHitsHere:'אין מכות בקטע הזה', noHit:'אין מכה',
     noCorrections:'עוד אין תיקונים לשלוח.', shareTitle:'תיקוני מכות',
-    introTitle:'ברוך הבא למתופף הווירטואלי',
+    introTitle:'ברוך הבא ל-StickView',
     intro1:'<b>בחר שיר או וידאו</b> מהטלפון. האפליקציה מפרידה את התופים ומזהה כל מכה. בפעם הראשונה שפותחים שיר זה לוקח קצת זמן.',
     intro2:'<b>לחץ ▶</b> וצפה במערכת מנגנת יחד עם השיר. "רק תופים" ו"בלי תופים" משנים מה שומעים.',
     intro3:'<b>הקש על התופים בתמונה</b> כדי לנגן בעצמך, גם יחד עם השיר.',
@@ -57,7 +57,7 @@ var STR = {
     edShort:['בס','סנר','HH','HH פתוח','טום 1','טום 2','טום רצפה','רייד','קראש']
   },
   en: {
-    appName:'DrumSight', shortName:'DrumSight', langBtn:'עב', langBtnAria:'עברית',
+    appName:'StickView', shortName:'StickView', langBtn:'עב', langBtnAria:'עברית',
     help:'How to use', kit:'Drum kit',
     calTap:'Tap the screen exactly with each click', cancel:'Cancel',
     analyzing:'Analyzing the song…', loading:'Loading the file…', decoding:'Decoding audio…',
@@ -73,7 +73,7 @@ var STR = {
     editHint:'Pick a hit from the list, then mark which drums were really played.', editHintAdd:'Mark the drums of the missed hit. You can also tap them in the picture.',
     listenHit:'▶ Play this hit', addHit:'+ Missed hit here', share:'Send corrections', noHitsHere:'No hits in this part', noHit:'No hit',
     noCorrections:'No corrections to send yet.', shareTitle:'Hit corrections',
-    introTitle:'Welcome to DrumSight',
+    introTitle:'Welcome to StickView',
     intro1:'<b>Choose a song or video</b> from your phone. The app separates the drums and finds every hit. The first time you open a song this takes a little while.',
     intro2:'<b>Press ▶</b> and watch the kit play along with the song. "Drums only" and "No drums" change what you hear.',
     intro3:'<b>Tap the drums in the picture</b> to play them yourself, also along with the song.',

@@ -1,6 +1,6 @@
 {
-  "appId": "com.drumsight.app",
-  "appName": "DrumSight",
+  "appId": "com.stickview.app",
+  "appName": "StickView",
   "webDir": "www",
   "backgroundColor": "#0c0e13",
   "android": {

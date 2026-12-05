@@ -45,7 +45,7 @@
   }
   function report(){
     var f=features(), fs=[]; for(var k in f) fs.push(k+(f[k]?'✓':'✗'));
-    var lines=['DrumSight problem report'+(window.Capacitor?' (Android app)':''), 'when: '+new Date().toISOString(), 'page: '+location.href,
+    var lines=['StickView problem report'+(window.Capacitor?' (Android app)':''), 'when: '+new Date().toISOString(), 'page: '+location.href,
       'browser: '+browserName(), 'ua: '+UA, 'screen: '+screen.width+'x'+screen.height+' @'+(window.devicePixelRatio||1),
       'features: '+fs.join(' ')];
     for(var i=0;i<probs.length&&i<6;i++) lines.push('problem '+(i+1)+': '+probs[i]);
@@ -65,7 +65,7 @@
     var bcss='border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;';
     var send=el('button',bcss+'background:#f5a524;color:#1b1205',tr('send')); send.type='button'; row.appendChild(send);
     send.onclick=function(){ var txt=report();
-      if(navigator.share){ navigator.share({title:'DrumSight', text:txt}).catch(function(){}); return; }
+      if(navigator.share){ navigator.share({title:'StickView', text:txt}).catch(function(){}); return; }
       copy(txt); };
     if(isAndroid && !isRealChrome && !window.Capacitor){
       var ch=el('button',bcss+'background:#2b3140;color:#fff',tr('chrome')); ch.type='button'; row.appendChild(ch);

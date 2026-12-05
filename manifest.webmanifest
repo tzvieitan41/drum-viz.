@@ -1,6 +1,6 @@
 {
-  "name": "מתופף וירטואלי",
-  "short_name": "מתופף",
+  "name": "StickView",
+  "short_name": "StickView",
   "description": "מערכת תופים מונפשת שמנגנת יחד עם השיר",
   "lang": "he",
   "dir": "rtl",

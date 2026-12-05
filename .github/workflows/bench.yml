@@ -36,6 +36,7 @@ jobs:
         run: mkdir -p results && node tools/bench/egmd_eval.js data/egmd results/bench
       - name: Publish to branch bench-results
         run: |
+          if git fetch -q origin bench-results; then for f in songs.md songs.json; do git show FETCH_HEAD:$f > results/$f 2>/dev/null || rm -f results/$f; done; fi
           cd results
           printf '\nCommit: %s\n' "$(git -C .. rev-parse --short HEAD)" >> bench.md
           git init -q && git checkout -q -b bench-results

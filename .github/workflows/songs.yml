@@ -1,0 +1,74 @@
+# The whole app on song-like material: real E-GMD drumming (Google, CC BY 4.0) plus a generated
+# accompaniment, analysed in a headless browser exactly as on a phone (separation, then detection).
+#  - test: scores the current model and the candidates in tools/bench/models -> branch bench-results (songs.md)
+#  - rows: training rows from the train split, with separation, in 4 parallel parts -> branch train-songs
+name: Song benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/bench/models/**', 'tools/bench/songs_eval.js', 'tools/bench/egmd_songs.py', '.github/workflows/songs.yml']
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install --quiet remotezip numpy scipy
+      - uses: actions/cache@v4
+        with: { path: songs, key: "songs-test-60-${{ hashFiles('tools/bench/egmd_songs.py', 'tools/bench/egmd_fetch.py') }}" }
+      - run: python3 tools/bench/egmd_songs.py songs --split test --n 60 --seed 3 --max-dur 30
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Score
+        run: |
+          (python3 -m http.server 8766 >/dev/null 2>&1 &) ; sleep 2
+          M=current; for f in tools/bench/models/*.json; do M="$M,$f"; done
+          mkdir -p results && node tools/bench/songs_eval.js songs results/songs --models "$M"
+      - name: Add to branch bench-results
+        run: |
+          mkdir -p pub
+          if git fetch -q origin bench-results; then for f in bench.md bench.json; do git show FETCH_HEAD:$f > pub/$f 2>/dev/null || rm -f pub/$f; done; fi
+          cp results/songs.md results/songs.json pub/ && printf '\nCommit: %s\n' "$(git rev-parse --short HEAD)" >> pub/songs.md
+          cd pub && git init -q && git checkout -q -b bench-results
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "song benchmark ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bench-results
+  rows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install --quiet remotezip numpy scipy
+      - run: python3 tools/bench/egmd_songs.py songs --split train --n 150 --seed ${{ 100 + matrix.part }} --max-dur 30
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Rows (attacks found on the separated drum track)
+        run: |
+          (python3 -m http.server 8766 >/dev/null 2>&1 &) ; sleep 2
+          mkdir -p out && node tools/bench/songs_eval.js songs out/part --models tools/bench/models/mix-v1.json --rows out/rows-${{ matrix.part }}.csv
+      - uses: actions/upload-artifact@v4
+        with: { name: 'rows-${{ matrix.part }}', path: 'out/rows-${{ matrix.part }}.csv', retention-days: 7 }
+  publish-rows:
+    needs: rows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: parts, pattern: 'rows-*', merge-multiple: true }
+      - run: |
+          mkdir -p out && cat parts/*.csv | gzip -9 > out/songs.csv.gz && ls -la out
+          cd out && printf 'Rows from E-GMD train-split drumming with generated accompaniment, after drum separation in the app.\n' > README.txt
+          git init -q && git checkout -q -b train-songs
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "song training rows"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" train-songs

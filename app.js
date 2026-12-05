@@ -178,7 +178,7 @@ function loadFile(file, fromList){
         if(token!==S.fileToken) return null;
         return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false, 0.5, 0.5); }).then(function(rm){
           S.stemOnsets=rs.onsets||[]; S.stemEvents=rs.events||[];
-          var out = rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[]), bpm:rs.bpm||rm.bpm};
+          var out = rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[], rs.model==='real'), bpm:rs.bpm||rm.bpm};
           if(out && token===S.fileToken) anaPut(S.songKey, {hits:out.hits, bpm:out.bpm, stemOnsets:S.stemOnsets, stemEvents:S.stemEvents});
           return out;
         });
@@ -327,7 +327,8 @@ function separateDrums(buf, token){
 }
 // kick / snare / hi-hat from the drum track; toms and cymbals from the full song.
 // Where the full song hears a tom, a snare or kick the drum track placed at that moment is the same tom.
-function mergeHits(stemHits, mixHits, stemOnsets){
+function mergeHits(stemHits, mixHits, stemOnsets, stemAll){
+  if(stemAll) return mergeStemAll(stemHits, mixHits, stemOnsets);
   var near=function(arr,t,ds){ return arr.some(function(h){ return ds.indexOf(h.d)>=0 && Math.abs(h.t-t)<0.03; }); };
   // a tom from the full song counts only if the drum track also has an attack there (vocals and synths ring like toms)
   var toms=mixHits.filter(function(h){ return h.d>=4 && h.d<=6 && stemOnsets.some(function(o){ return Math.abs(o-h.t)<0.04; }); });
@@ -340,6 +341,19 @@ function mergeHits(stemHits, mixHits, stemOnsets){
   // the same cymbal heard as a hi-hat in the drum track: keep the full song's reading
   out=out.filter(function(h){ return !((h.d===2||h.d===3) && cyms.some(function(c){ return Math.abs(c.t-h.t)<0.03; })); });
   toms.forEach(function(h){ out.push(h); }); cyms.forEach(function(h){ out.push(h); });
+  out.sort(function(a,b){ return a.t-b.t || a.d-b.d; });
+  return out;
+}
+// with the network trained on real drumming, the drum track decides every drum; the full song only adds a
+// crash (or tom) that the separation lost, where the drum track still has an attack and nothing similar
+var MERGE_ADD = {crash:true, tom:false};
+function mergeStemAll(stemHits, mixHits, stemOnsets){
+  var fam=function(d){ return d>=4&&d<=6 ? 'tom' : (d>=8 ? 'crash' : (d===7 ? 'ride' : null)); };
+  var out=stemHits.slice();
+  mixHits.forEach(function(h){ var f=fam(h.d); if(!f || !MERGE_ADD[f]) return;
+    if(!stemOnsets.some(function(o){ return Math.abs(o-h.t)<0.04; })) return;
+    if(out.some(function(x){ var g=fam(x.d); return g && Math.abs(x.t-h.t)<0.05 && (g===f || (g==='ride'&&f==='crash')); })) return;
+    out.push(h); });
   out.sort(function(a,b){ return a.t-b.t || a.d-b.d; });
   return out;
 }

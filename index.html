@@ -398,7 +398,7 @@ self.onmessage = function(e){
     // on the drum track, every attack found comes back with its 46 numbers, so a hit the person corrects
     // (or adds) carries what the classifier saw, which is what retraining needs (never the audio itself)
     var evs = STEM && self.__ev ? self.__ev.map(function(ev){ return {t:Math.round(ev.t*HOP/SR*10000)/10000, x:ev.x.map(function(v){ return Math.round(v*1e4)/1e4; })}; }) : null;
-    self.postMessage({type:'done', hits:r.hits, bpm:r.bpm, onsets:r.onsets, events:evs, debug:e.data.debug?{ev:self.__ev, frames:self.__frames}:null}); self.__ev=null;
+    self.postMessage({type:'done', hits:r.hits, bpm:r.bpm, onsets:r.onsets, model:r.model, events:evs, debug:e.data.debug?{ev:self.__ev, frames:self.__frames}:null}); self.__ev=null;
   }catch(err){ self.postMessage({type:'error', message:String(err && err.stack || err)}); }
 };
 function progress(p){ self.postMessage({type:'progress', p:p}); }
@@ -417,7 +417,7 @@ function analyze(input, inSr){
   hits.sort(function(a,b){return a.t-b.t || a.d-b.d;});
   var out = hits.map(function(h){ var o={t:Math.round(h.t*10000)/10000, d:h.d, v:Math.round(h.v*100)/100}; if(h.x) o.x=h.x.map(function(v){return Math.round(v*1e4)/1e4;}); return o; });
   progress(1);
-  return {hits:out, bpm:tempo.bpm, onsets:frames.map(function(f){return Math.round(f*HOP/SR*1000)/1000;})};
+  return {hits:out, bpm:tempo.bpm, onsets:frames.map(function(f){return Math.round(f*HOP/SR*1000)/1000;}), model:(STEM && USE_MODEL && typeof MODEL!=='undefined' && MODEL.th)?'real':''};
 }
 
 // ---------- resampling (fallback when OfflineAudioContext was unavailable) ----------
@@ -637,8 +637,18 @@ function classify(frames, spec, Sp, env){
     if(STEM && kick && snare && low < 1.3*lmid && low < 0.6) kick=false;
     var cymbal = hi>0.1 && (hi>0.3 || hi>0.15*Math.max(low,lmid,mid)) && (!snare || hi>1.6*Math.max(mh,mid)) && !(tom && hi<0.5);
     // on the separated drum track a small neural network decides instead of the hand-written rules above
-    var pr = (STEM && USE_MODEL && typeof MODEL!=='undefined') ? mlp(e.x) : null, cymCls=-1, tomCls=-1;
-    if(pr){
+    var pr = (STEM && USE_MODEL && typeof MODEL!=='undefined') ? mlp(e.x) : null, cymCls=-1, tomCls=-1, cyms=null;
+    if(pr && MODEL.th){
+      // network trained on real drumming: it decides every drum, each with its own threshold; a hi-hat and a
+      // ride or crash can sound together
+      var th=MODEL.th; kick=pr[0]>th[0]; snare=pr[1]>th[1];
+      var tb=-1, tv=0; for(var q=4;q<=6;q++) if(pr[q]>th[q] && pr[q]/th[q]>tv){ tv=pr[q]/th[q]; tb=q; }
+      tom = tb>0; tomCls=tb;
+      cyms=[];
+      if(pr[2]>th[2] || pr[3]>th[3]) cyms.push(pr[3]/th[3] > pr[2]/th[2] ? 3 : 2);
+      if(pr[7]>th[7] || pr[8]>th[8]) cyms.push(pr[8]/th[8] > pr[7]/th[7] ? 8 : 7);
+      cymbal = cyms.length>0;
+    } else if(pr){
       // the network decides; a snare the hand rules hear is kept if the network gives it any chance (pop claps)
       var ruleSnare=snare; kick = pr[0]>0.5; snare = pr[1]>0.5 || (ruleSnare && pr[1]>0.05);
       var pt=Math.max(pr[4],pr[5],pr[6]); tom = pt>0.5; if(tom) tomCls = pr[4]===pt?4:(pr[5]===pt?5:6);
@@ -650,7 +660,7 @@ function classify(frames, spec, Sp, env){
     if(snare) hits.push({t:tS, d:1, v:vel(Math.max(mid,mh)), lp:false});
     if(tom){ var h={t:tS, d:tomCls>0?tomCls:5, v:vel(Math.max(lmid,mid,low)), lp:false, pitch:e.pitch, fixed:tomCls>0}; hits.push(h); if(!h.fixed) toms.push(h); }
     if(STEM) for(var hx=n0;hx<hits.length;hx++) hits[hx].x=e.x;
-    if(cymbal){ var c={t:tS, d:cymCls>0?cymCls:2, v:vel(hi), lp:false, tau:e.tau, r60:e.r60, hi:hi, ring:e.dec[4], fixed:cymCls>0}; if(STEM) c.x=e.x; hits.push(c); if(!c.fixed) cymIdx.push(c); else if(c.d===8) crashFixed.push(c); }
+    if(cymbal) (cyms || [cymCls]).forEach(function(cc){ var c={t:tS, d:cc>0?cc:2, v:vel(hi), lp:false, tau:e.tau, r60:e.r60, hi:hi, ring:e.dec[4], fixed:cc>0}; if(STEM) c.x=e.x; hits.push(c); if(!c.fixed) cymIdx.push(c); else if(c.d===8) crashFixed.push(c); });
   });
   // toms -> high / mid / floor by relative pitch
   if(toms.length){

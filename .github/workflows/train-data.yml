@@ -1,0 +1,33 @@
+# Training rows from real human drumming: a large sample of the E-GMD train split (Google, CC BY 4.0) is
+# read out of the archive, the app's detector runs on it, and the rows (46 numbers + which drums were
+# played) go to the branch "train-data" as train.csv.gz. Runs when this file changes, or on demand.
+name: Training data (E-GMD)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/train-data.yml']
+permissions:
+  contents: write
+jobs:
+  feats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install --quiet remotezip numpy scipy
+      - name: Fetch train sample (1500 performances, up to 45 s each)
+        run: python3 tools/bench/egmd_fetch.py data --split train --n 1500 --seed 11 --max-dur 45 --i16
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Detector features
+        run: mkdir -p out && node tools/bench/egmd_feats.js data out/train.csv --eager && gzip -9 out/train.csv && ls -la out
+      - name: Publish to branch train-data
+        run: |
+          cd out && printf 'Rows from E-GMD (Google, CC BY 4.0) train split, made by tools/bench/egmd_feats.js at %s\n' "$(git -C .. rev-parse --short HEAD)" > README.txt
+          git init -q && git checkout -q -b train-data
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "E-GMD training rows"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" train-data

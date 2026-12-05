@@ -557,7 +557,10 @@ function pickPeaks(env, delta, k, w, mw){
   return out;
 }
 function detectEvents(env){
-  var odf=env.odf, main=pickPeaks(odf,0.07,1.1,4,20), extra=[], MG=8;
+  // on the drum track the learned classifier also says "no drum here", so candidates can be found more
+  // eagerly there (more quiet notes and notes close together); the hand rules keep the stricter settings
+  var eager = STEM && USE_MODEL && typeof MODEL!=='undefined' && MODEL.eager;
+  var odf=env.odf, main = eager ? pickPeaks(odf,0.04,0.5,3,10) : pickPeaks(odf,0.07,1.1,4,20), extra=[], MG=8;
   [3,4].forEach(function(g){ extra=extra.concat(pickPeaks(env.flux[g],0.22,1.4,4,20)); });
   var all=main.map(function(t){return {t:t,s:odf[t],m:1};});
   extra.forEach(function(t){ all.push({t:t,s:odf[t]*0.9,m:0}); });

@@ -160,13 +160,14 @@ function loadFile(file, fromList){
     if(token!==S.fileToken) return;
     if(!buf || buf.duration<0.5){ startLive(file); return; }
     S.mode='buffer'; S.buffer=buf; S.duration=buf.duration; S.offset=0; S.songKey=songKey(buf); S.songName=file.name;
-    songSave(file, S.songKey, buf.duration, S.songId);
+    if(!file.demo) songSave(file, S.songKey, buf.duration, S.songId);   // the demo has its own button
     // 1) separate the drums from the rest of the song (AI model, runs on the phone)
     return separateDrums(buf, token).then(function(stem){
       if(token!==S.fileToken) return;
       var src = stem || buf;
       if(stem){ S.stem=stem; S.sepOk=true; $('listen').hidden=false; }
-      else { setMsg(t('sepFailed')); if(window.reportProblem) reportProblem('separation', S.sepWhy||'unknown', true, t('sepFailed')); }
+      if(file.demo){ S.stemOnsets=[]; S.stemEvents=[]; return file.demo; }   // the demo song comes with its drummer's own notes
+      if(!stem){ setMsg(t('sepFailed')); if(window.reportProblem) reportProblem('separation', S.sepWhy||'unknown', true, t('sepFailed')); }
       // 2) find every hit in the drum track
       overlay(true,t('analyzing'),0.05);
       if(!stem) return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false); });
@@ -707,6 +708,16 @@ $('playBtn').addEventListener('click', function(){
   S.playing?pause():play();
 });
 $('stopBtn').addEventListener('click', function(){ stopAll(); });
+// the demo song: a real drummer (E-GMD, CC BY 4.0) with a band part made for the app; opens like any song
+$('demoBtn').addEventListener('click', function(){
+  ensureCtx();
+  function get(u, how){ return fetch(u).then(function(r){ if(!r.ok) throw new Error(r.status); return r[how](); }); }
+  Promise.all([get('demo/demo.mp3','blob'), get('demo/demo.json','json')]).then(function(x){
+    var b=x[0], d=x[1], f; try{ f=new File([b], t('demoName'), {type:'audio/mpeg'}); }catch(e){ f=b; f.name=t('demoName'); }
+    f.demo={hits:d.hits.map(function(h){ return {t:h[0], d:h[1], v:h[2]}; }), bpm:d.bpm, beats:d.beats};
+    loadFile(f);
+  }).catch(function(){ setMsg(t('demoFail')); });
+});
 function skipBy(d){ if(!S.duration) return; seekTo(heardPos(performance.now())+d); }
 $('backBtn').addEventListener('click', function(){ skipBy(-5); });
 $('fwdBtn').addEventListener('click', function(){ skipBy(5); });
@@ -1411,7 +1422,7 @@ $('edShare').addEventListener('click', function(){
 function showIntro(){ $('intro').hidden=false; }
 $('introOk').addEventListener('click', function(){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} });
 // ---------------- about, privacy and licenses ----------------
-var APP_VERSION='0.11.0';
+var APP_VERSION='0.12.0';
 function openAbout(){
   $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){}
   $('aboutVer').textContent=t('version')+' '+APP_VERSION;

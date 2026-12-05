@@ -42,3 +42,10 @@ Center hits, rimshots and cross-sticks of the 14x8" aluminum snare from **Franke
 (https://github.com/sfzinstruments/karoryfer.frankensnare), released free and open source and listed as
 public domain / CC0-1.0. The top, bottom and overhead microphones were mixed to mono, trimmed and packed into
 one file; `SNK_IDX` in `app.js` lists where each take starts.
+
+## Demo song (`demo/demo.mp3`, `demo/demo.json`)
+- Drums: one performance from the **Expanded Groove MIDI Dataset (E-GMD)** by Google Magenta (drummer9, session 1, rock, 100 bpm, kit "Acoustic Kit"), https://magenta.tensorflow.org/datasets/e-gmd
+- Licence: **CC BY 4.0**. Commercial use: **allowed** with attribution (shown in the app's About screen). Changes: cut to 50 s, faded out, mixed with a band part.
+- The hits in `demo/demo.json` are the drummer's own recorded MIDI notes, aligned to the audio.
+- Band part (bass, chords, guitar, electric piano): generated from scratch by `tools/demo/make_demo.py`; no samples, no third-party recordings.
+

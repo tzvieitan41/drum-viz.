@@ -41,6 +41,9 @@ h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2p
 .wrap.has-song .file{order:7;min-height:46px;font-size:15px;background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:none}
 .wrap.has-song .file svg{width:20px;height:20px;color:var(--accent2)}
 .wrap.has-song #fname{order:8} .wrap.has-song #mySongs{order:9}
+.demoBtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--accent2);font:inherit;font-size:15.5px;font-weight:700}
+.demoBtn svg{width:18px;height:18px}
+.wrap.has-song .demoBtn{display:none}
 .wrap:not(.has-song) .progress,.wrap:not(.has-song) .transport,.wrap:not(.has-song) #fname{display:none}
 .transport{direction:ltr}   /* time runs left to right, like the seek bar: back on the left, forward on the right */
 .practice .pbtn{font-size:13.5px;padding:0 6px;gap:5px;white-space:nowrap}
@@ -203,6 +206,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   .progress input[type=range]{height:26px}
   .file{grid-column:2;grid-row:1;min-height:44px;font-size:13px;padding:0 6px;gap:6px;line-height:1.15;text-align:center}
   .file svg{width:18px;height:18px;flex:0 0 auto}
+  .demoBtn{grid-column:2;grid-row:2;min-height:38px;font-size:12.5px;padding:0 6px}
   .transport{grid-column:2;grid-row:2;display:flex;justify-content:space-between;align-items:center;gap:4px}
   .round{width:44px;height:44px} .round svg{width:20px;height:20px}
   .round.big{width:58px;height:58px} .round.big svg{width:26px;height:26px}
@@ -280,6 +284,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <span data-i18n="pick">בחר שיר או וידאו</span>
     <input type="file" id="file" accept=".mp3,.m4a,.aac,.wav,.mp4,.mov,.m4v,audio/*,video/*">
   </label>
+  <button type="button" id="demoBtn" class="demoBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><span data-i18n="demo">נסה שיר לדוגמה</span></button>
   <div id="fname" data-i18n="noFile">לא נבחר קובץ</div>
   <div id="mySongs" hidden>
     <div class="msHead"><span data-i18n="mySongs">השירים שלי</span><span class="msNote" data-i18n="mySongsNote">נפתחים מיד, בלי לחכות שוב</span></div>
@@ -385,6 +390,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       <li><b>ONNX Runtime Web</b> · Microsoft · MIT</li>
       <li><b>Sonic Pi drum samples</b> · CC0 1.0</li>
       <li><b>Frankensnare</b> · Karoryfer Samples · CC0 1.0</li>
+      <li><b>Expanded Groove MIDI Dataset</b> · Google Magenta · CC BY 4.0 <span class="small" data-i18n="demoCredit">(התופים בשיר לדוגמה)</span></li>
     </ul>
     <details><summary data-i18n="aboutLicenses"></summary><pre class="lic">Open-Unmix (models/umxhq-drums.onnx)
 MIT License

@@ -396,7 +396,7 @@ function swing(id, lh, strength){ // cymbal swing after a hit: the edge nearest 
 function render(v){
   if(!ready) layout(); if(!ready) return;
   var c=ctx; c.setTransform(DPR,0,0,DPR,0,0); c.drawImage(BG,0,0,W,H);
-  var hatOpen=1-hatClosed(v), kp=kickPress(v);
+  var hatOpen=Math.max(1-hatClosed(v), hatTapOpen()), kp=kickPress(v);
   var lhs={}; IDS.forEach(function(id){ lhs[id]=lastHit(id,v); });
   ORDER3.forEach(function(id){
     if(id==='kpedal'){ kickPedal(c,kp); return; }
@@ -404,7 +404,7 @@ function render(v){
     if(SPR[id]){ var s=SPR[id]; c.drawImage(s.img,s.x,s.y,s.w,s.h); drumFlash(c,id,lh); return; }
     var glow = lh.age>=0 && lh.age<0.7 ? Math.max(0,1-lh.age/0.7)*Math.min(1,lh.v+0.2) : 0;
     if(id==='hh'){ // closed, the two cymbals are clamped together; open, the top one rings and rocks
-      var bot=[o.c[0],o.c[1],o.c[2]-1.4], top=add(o.c,[0,0,0.2+3.4*hatOpen]);
+      var bot=[o.c[0],o.c[1],o.c[2]-1.4], top=add(o.c,[0,0,0.2+4.6*hatOpen]);   // the gap is a little wider than real, so it reads on a phone
       cymCached(c, 'hhBot', bot, o.n, o.r, 0, ACC.hh);
       var pr=proj(add(bot,[0,0,0.6])), pt2=proj(add(top,[0,0,3])); tube(c,pr,pt2,Math.max(1,0.6*pxPerCm(top)));
       var sw = hatOpen>0.05 ? swing('hh',lh,3*hatOpen) : null;
@@ -511,10 +511,14 @@ function pick(clientX, clientY){
     var tt=dot(sub(o.c,CAM.pos),n)/den; if(tt<=0) return; var p=add(CAM.pos,mul(d,tt)), q=sub(p,o.c);
     var u=dot(q,o.a)/o.r, w=dot(q,o.b)/o.r, rr=Math.hypot(u,w), lim=o.kind==='cym'||o.kind==='hh'?1.08:1.2;
     if(rr<=lim && (!best || tt<best.t)) best={id:id, t:tt, u:u, w:w, r:rr}; });
-  if(!best){ // the kick pedal and the foot on it also play the kick
-    var tt2=-CAM.pos[2]/d[2]; if(tt2>0){ var fp=add(CAM.pos,mul(d,tt2)); if(Math.abs(fp[0]-KICK_PEDAL.heel[0])<12 && fp[1]>KICK_PEDAL.heel[1]-6 && fp[1]<KICK_PEDAL.pivot[1]+4) best={id:'kick'}; } }
+  if(!best){ // the pedals and the feet on them: the kick, and the hi-hat closing ("chick")
+    var fp=floorAt(d, 4);
+    if(fp && Math.abs(fp[0]-KICK_PEDAL.heel[0])<12 && fp[1]>KICK_PEDAL.heel[1]-6 && fp[1]<KICK_PEDAL.pivot[1]+4) best={id:'kick'};
+    else if(fp && Math.abs(fp[0]-HH_PEDAL.heel[0])<12 && fp[1]>HH_PEDAL.heel[1]-6 && fp[1]<HH_PEDAL.toe[1]+6) best={id:'hhp'};
+  }
   return best;
 }
+function floorAt(d, z){ var tt=(z-CAM.pos[2])/d[2]; return tt>0 ? add(CAM.pos,mul(d,tt)) : null; }
 function snareZone(hit){ // same zones as the big snare: center, edge, rim, and the rim nearest you = cross-stick
   var dx=hit.u, dy=-hit.w, r=Math.hypot(dx,dy), ang=Math.atan2(dy,dx)*180/Math.PI;
   if(r>=0.9) return (ang>45&&ang<135) ? {art:'side',vel:0.75} : {art:'rim',vel:0.8};
@@ -523,7 +527,7 @@ function snareZone(hit){ // same zones as the big snare: center, edge, rim, and 
 }
 
 // ---------- switching views ----------
-var api={on:false, render:render, prep:prep, layout:layout, pick:pick, KIT:KIT, proj:function(p){ return proj(p); }, hitPoint:hitPoint};
+var api={on:false, render:render, prep:prep, layout:layout, pick:pick, KIT:KIT, HH_PEDAL:HH_PEDAL, proj:function(p){ return proj(p); }, hitPoint:hitPoint};
 function setView(angle, silent){
   api.on=!!angle; var st=$('stage'); st.classList.toggle('angle', api.on);
   var b=$('viewBtn'); if(b){ b.querySelector('span').textContent=t(api.on?'viewTop':'viewAngle'); b.setAttribute('aria-pressed', api.on?'true':'false'); }
@@ -540,7 +544,10 @@ function init(){
   window.addEventListener('resize', function(){ ready=false; LW=0; });
   cv.addEventListener('pointerdown', function(e){
     var hit=pick(e.clientX,e.clientY); if(!hit) return; e.preventDefault();
-    if(!$('editSheet').hidden && ED.sel){ toggleDrum(norm(PAD_D[hit.id])); return; }
+    var editing=!$('editSheet').hidden && ED.sel;
+    if(hit.id==='hhp'){ if(!editing) playHat('pedal'); return; }
+    if(hit.id==='hh'){ var hz=hatZone(hit.r); if(editing) toggleDrum(hz==='open'?3:2); else playHat(hz); return; }
+    if(editing){ toggleDrum(norm(PAD_D[hit.id])); return; }
     if(hit.id==='snare' && hit.u!==undefined){ var z=snareZone(hit); playSnare(z.art, z.vel); armLongPress(e); return; }
     hitPad(hit.id);
   });

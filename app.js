@@ -873,14 +873,17 @@ function hatClosed(v){
     else if(!open && next.d===3 && dt<0.06) p=dt/0.06; }
   return p;
 }
+// a tapped hi-hat: open after a tap on its edge until the sound has rung out, closed by the foot or a closed hit
+var HAT_TAP={open:false, t:0};
+function hatTapOpen(){ if(!HAT_TAP.open) return 0; var a=performance.now()/1000-HAT_TAP.t; return a<1.6 ? Math.min(1,a/0.03) : Math.max(0,1-(a-1.6)/0.15); }
 function showName(d){
   var s=$('drumName').firstChild;
   if(d<0){ s.className='empty'; s.textContent='—'; return; }
-  s.textContent=NAMES[d]; s.className=''; void s.offsetWidth; s.className='pop';
+  s.textContent=typeof d==='string'?d:NAMES[d]; s.className=''; void s.offsetWidth; s.className='pop';
 }
 function about(g,s,dx,dy){ return 'translate('+(g.cx+(dx||0))+' '+(g.cy+(dy||0))+') scale('+s+') translate('+(-g.cx)+' '+(-g.cy)+')'; }
 function render(v){
-  var hatOpen=1-hatClosed(v);
+  var hatOpen=Math.max(1-hatClosed(v), hatTapOpen());
   ORDER.forEach(function(id){
     var g=GEOM[id], arr=S.byEl[id]||[], i=adv('e'+id,arr,v), last=i>0?arr[i-1]:null, age=last?v-last.t:99;
     var tapAge=g.tapT?performance.now()/1000-g.tapT:99;
@@ -943,7 +946,7 @@ setInterval(function(){
 var PADS=null;
 function noiseBuf(oac,len){ var b=oac.createBuffer(1,len,oac.sampleRate), d=b.getChannelData(0); for(var i=0;i<len;i++) d[i]=Math.random()*2-1; return b; }
 function renderPad(kind){
-  var SRp=44100, dur={kick:0.6,snare:0.45,hh:0.12,t1:0.8,t2:0.9,ft:1.1,ride:2.2,c1:2.8,c2:2.8}[kind], OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  var SRp=44100, dur={kick:0.6,snare:0.45,hh:0.12,hho:1.3,hhp:0.12,t1:0.8,t2:0.9,ft:1.1,ride:2.2,c1:2.8,c2:2.8}[kind], OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   var o=new OAC(1,Math.ceil(SRp*dur),SRp), out=o.createGain(); out.connect(o.destination);
   function tone(f0,f1,tc,decay,gain){ var os=o.createOscillator(), g=o.createGain(); os.frequency.setValueAtTime(f0,0); os.frequency.exponentialRampToValueAtTime(f1,tc);
     g.gain.setValueAtTime(0,0); g.gain.linearRampToValueAtTime(gain,0.002); g.gain.exponentialRampToValueAtTime(0.0005,decay); os.connect(g); g.connect(out); os.start(0); os.stop(dur); }
@@ -955,6 +958,8 @@ function renderPad(kind){
   if(kind==='kick'){ tone(140,45,0.08,0.45,1.0); hiss('lowpass',3000,0.7,0.01,0.25); }
   else if(kind==='snare'){ tone(220,180,0.05,0.15,0.45); hiss('highpass',1500,0.7,0.22,0.6); }
   else if(kind==='hh'){ metal(330,0.07,0.08); hiss('highpass',7000,0.8,0.06,0.35); }
+  else if(kind==='hho'){ metal(330,1.1,0.06); hiss('highpass',6500,0.8,1.0,0.3); }
+  else if(kind==='hhp'){ metal(330,0.05,0.05); hiss('highpass',5500,0.8,0.05,0.25); }
   else if(kind==='t1'){ tone(260,200,0.1,0.55,0.8); hiss('bandpass',2500,1,0.02,0.15); }
   else if(kind==='t2'){ tone(190,145,0.1,0.65,0.8); hiss('bandpass',2200,1,0.02,0.15); }
   else if(kind==='ft'){ tone(120,90,0.12,0.9,0.9); hiss('bandpass',1800,1,0.02,0.15); }
@@ -964,10 +969,10 @@ function renderPad(kind){
 }
 // Real drum recordings (Sonic Pi samples, CC0 public domain) — fetched early so the first tap is ready.
 // If a file can't be loaded, that drum falls back to the synthesized sound above.
-var PAD_KEYS=['kick','snare','hh','t1','t2','ft','ride','c1','c2'];
+var PAD_KEYS=['kick','snare','hh','hho','hhp','t1','t2','ft','ride','c1','c2'];   // hho = open hi-hat, hhp = hi-hat pedal
 var PAD_RAW={}; PAD_KEYS.forEach(function(k){ PAD_RAW[k]=fetch('sounds/'+k+'.wav').then(function(r){ return r.ok?r.arrayBuffer():null; }).catch(function(){ return null; }); });
 // how each drum sits in the mix: level, stereo position from the drummer's seat, pitch
-var PAD_MIX={kick:{g:1.0,p:0}, snare:{g:0.8,p:-0.12}, hh:{g:0.45,p:-0.45}, t1:{g:0.75,p:-0.15}, t2:{g:0.75,p:0.12},
+var PAD_MIX={kick:{g:1.0,p:0}, snare:{g:0.8,p:-0.12}, hh:{g:0.45,p:-0.45}, hho:{g:0.42,p:-0.45}, hhp:{g:0.5,p:-0.4}, t1:{g:0.75,p:-0.15}, t2:{g:0.75,p:0.12},
   ft:{g:0.85,p:0.4}, ride:{g:0.5,p:0.5,r:0.82}, c1:{g:0.55,p:-0.55}, c2:{g:0.5,p:0.6}};
 function loadPads(){
   if(PADS) return PADS;
@@ -1001,21 +1006,52 @@ function padAt(clientX, clientY){
   return best;
 }
 function hitPad(id){
+  if(id==='hh'){ playHat('closed'); return; }
   var c=ensureCtx();
   var g=GEOM[id]; g.tapT=performance.now()/1000; g.tapV=0.9; showName(PAD_D[id]);
   if(c.state!=='running'){ try{ c.resume(); }catch(e){} }
-  loadPads().then(function(b){ var buf=b[id]; if(!buf) return; if(c.state!=='running' && c.state!=='suspended') return;
-    var m=PAD_MIX[id]||{g:0.8,p:0}, src=c.createBufferSource(), gn=c.createGain(), out=gn;
-    src.buffer=buf; src.playbackRate.value=(m.r||1)*(1+(Math.random()-0.5)*0.015);   // tiny variation so repeats don't sound like a machine gun
-    gn.gain.value=m.g*(0.9+Math.random()*0.1);
-    src.connect(gn);
-    if(c.createStereoPanner){ var pn=c.createStereoPanner(); pn.pan.value=m.p; gn.connect(pn); out=pn; }
-    out.connect(padBus()); src.start(0); });
+  loadPads().then(function(b){ padSound(c, b, id); });
+}
+function padSound(c, b, key){
+  var buf=b[key]; if(!buf) return null; if(c.state!=='running' && c.state!=='suspended') return null;
+  var m=PAD_MIX[key]||{g:0.8,p:0}, src=c.createBufferSource(), gn=c.createGain(), out=gn;
+  src.buffer=buf; src.playbackRate.value=(m.r||1)*(1+(Math.random()-0.5)*0.015);   // tiny variation so repeats don't sound like a machine gun
+  gn.gain.value=m.g*(0.9+Math.random()*0.1);
+  src.connect(gn);
+  if(c.createStereoPanner){ var pn=c.createStereoPanner(); pn.pan.value=m.p; gn.connect(pn); out=pn; }
+  out.connect(padBus()); src.start(0);
+  return {src:src, gn:gn};
+}
+// The hi-hat: closed (center), open (edge: rings for almost two seconds), or the foot closing it (pedal).
+// Like a real one, closing it - with the foot or a closed hit - cuts off the ringing open sound.
+function playHat(kind){
+  var c=ensureCtx(), g=GEOM.hh, now=performance.now()/1000;
+  g.tapT=now; g.tapV= kind==='pedal' ? 0.35 : 0.9;
+  HAT_TAP.open = kind==='open'; HAT_TAP.t=now;
+  showName(kind==='pedal' ? t('hhPedal') : kind==='open' ? 3 : 2);
+  if(c.state!=='running'){ try{ c.resume(); }catch(e){} }
+  loadPads().then(function(b){
+    if(kind!=='open') chokeHat(c);
+    var s=padSound(c, b, kind==='open'?'hho':kind==='pedal'?'hhp':'hh');
+    if(kind==='open' && s) S.hhRing=s;
+  });
+}
+function chokeHat(c){
+  var r=S.hhRing; if(!r) return; S.hhRing=null;
+  var t0=c.currentTime; try{ r.gn.gain.cancelScheduledValues(t0); r.gn.gain.setValueAtTime(r.gn.gain.value||0.4,t0); r.gn.gain.exponentialRampToValueAtTime(0.001,t0+0.05); r.src.stop(t0+0.07); }catch(e){}
+}
+function hatZone(r){ return r>=0.6 ? 'open' : 'closed'; }   // the outer part of the hi-hat plays it open
+function kitHatZone(x,y){
+  var svg=$('kit'), pt=svg.createSVGPoint(); pt.x=x; pt.y=y; var p=pt.matrixTransform(svg.getScreenCTM().inverse()), g=GEOM.hh;
+  return hatZone(Math.hypot((p.x-g.cx)/g.rx, (p.y-g.cy)/g.ry));
 }
 document.addEventListener('touchend', function(){ loadPads(); }, {once:true, passive:true});
 $('kit').addEventListener('pointerdown', function(e){
+  var editing=!$('editSheet').hidden && ED.sel;
+  if(!editing && e.target.closest && e.target.closest('#footL')){ e.preventDefault(); playHat('pedal'); return; }
   var id=padAt(e.clientX,e.clientY); if(!id) return; e.preventDefault();
-  if(!$('editSheet').hidden && ED.sel){ toggleDrum(norm(PAD_D[id])); return; }
+  if(id==='hh'){ var hz=kitHatZone(e.clientX,e.clientY); if(editing) toggleDrum(hz==='open'?3:2); else playHat(hz); return; }
+  if(editing){ toggleDrum(norm(PAD_D[id])); return; }
   if(id==='snare'){ var z=kitSnareZone(e.clientX,e.clientY); playSnare(z.art, z.vel); armLongPress(e); return; }
   hitPad(id);
 });
@@ -1331,7 +1367,7 @@ function toggleDrum(d){
   hitPadQuiet(d, i<0);
   renderEdit();
 }
-function hitPadQuiet(d, on){ if(!on) return; var id=['kick','snare','hh','hh','t1','t2','ft','ride','c1'][d]; if(id==='snare') playSnare('center',0.8); else if(id) hitPad(id); }
+function hitPadQuiet(d, on){ if(!on) return; var id=['kick','snare','hh','hh','t1','t2','ft','ride','c1'][d]; if(id==='snare') playSnare('center',0.8); else if(d===2||d===3) playHat(d===3?'open':'closed'); else if(id) hitPad(id); }
 $('editBtn').addEventListener('click', openEdit);
 $('edDone').addEventListener('click', closeEdit);
 $('edPrev').addEventListener('click', function(){ ED.center=Math.max(0,ED.center-1); ED.sel=null; showAt(ED.center); renderEdit(); });
@@ -1364,7 +1400,7 @@ $('edShare').addEventListener('click', function(){
 function showIntro(){ $('intro').hidden=false; }
 $('introOk').addEventListener('click', function(){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} });
 // ---------------- about, privacy and licenses ----------------
-var APP_VERSION='0.10.0';
+var APP_VERSION='0.10.1';
 function openAbout(){
   $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){}
   $('aboutVer').textContent=t('version')+' '+APP_VERSION;

@@ -1,6 +1,6 @@
-# StickView: Drum Visualizer
+# StikkoDrum: Drum Visualizer
 
-האפליקציה באוויר / Live: https://tzvieitan41.github.io/stickview/
+האפליקציה באוויר / Live: https://tzvieitan41.github.io/stikkodrum/
 
 אפליקציית רשת (PWA) לאייפון: בוחרים שיר או וידאו מהטלפון, ומערכת תופים מונפשת מנגנת יחד עם השיר. רואים איזה תוף מקבל מכה, באיזו יד, ומתי.
 

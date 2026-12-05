@@ -1,6 +1,6 @@
 {
-  "appId": "com.stickview.app",
-  "appName": "StickView",
+  "appId": "com.stikkodrum.app",
+  "appName": "StikkoDrum",
   "webDir": "www",
   "backgroundColor": "#0c0e13",
   "android": {

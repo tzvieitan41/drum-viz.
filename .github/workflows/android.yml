@@ -23,16 +23,21 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - name: Install Capacitor
         run: npm install --no-audit --no-fund
-      - name: Release keystore (only if the secret exists)
-        env: { KS: '${{ secrets.DRUMSIGHT_KEYSTORE_BASE64 }}' }
+      - name: Upload key (only if the secret DRUMSIGHT_KEY_PASS exists)
+        env: { KP: '${{ secrets.DRUMSIGHT_KEY_PASS }}' }
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "DRUMSIGHT_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; fi
+          # native/upload-key.jks.enc is the Google Play upload key, encrypted (AES-256); one secret unlocks it
+          if [ -n "$KP" ]; then
+            printf '%s' "$KP" > "$RUNNER_TEMP/kp"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in native/upload-key.jks.enc -out "$RUNNER_TEMP/upload.jks" -pass file:"$RUNNER_TEMP/kp"
+            rm "$RUNNER_TEMP/kp"
+            { echo "DRUMSIGHT_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks"; echo "DRUMSIGHT_KEY_ALIAS=upload"; } >> "$GITHUB_ENV"
+          else echo "No DRUMSIGHT_KEY_PASS secret: the AAB stays unsigned"; fi
       - name: Build
         env:
           VERSION_CODE: ${{ github.run_number }}
-          DRUMSIGHT_KEYSTORE_PASSWORD: ${{ secrets.DRUMSIGHT_KEYSTORE_PASSWORD }}
-          DRUMSIGHT_KEY_ALIAS: ${{ secrets.DRUMSIGHT_KEY_ALIAS }}
-          DRUMSIGHT_KEY_PASSWORD: ${{ secrets.DRUMSIGHT_KEY_PASSWORD }}
+          DRUMSIGHT_KEYSTORE_PASSWORD: ${{ secrets.DRUMSIGHT_KEY_PASS }}
+          DRUMSIGHT_KEY_PASSWORD: ${{ secrets.DRUMSIGHT_KEY_PASS }}
         run: bash scripts/build-android.sh
       - name: Collect
         run: |

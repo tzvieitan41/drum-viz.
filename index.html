@@ -132,6 +132,16 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .introCard ol{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.45;color:#d7dae3}
 .introCard b{color:var(--accent2)}
 .introOk{width:100%;margin-top:14px;background:var(--accent);color:#1b1205}
+.aboutLink{display:block;width:100%;margin-top:8px;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;padding:6px}
+.aboutCard{font-size:14px;line-height:1.5;color:#d7dae3}
+.aboutCard h3{margin:14px 0 4px;font-size:15px;color:var(--text)}
+.aboutCard p{margin:6px 0}
+.aboutCard ul{margin:0;padding-inline-start:20px;display:grid;gap:4px}
+.aboutCard a{color:var(--accent2)}
+.aboutCard .ver{font-size:13px;color:var(--muted);font-weight:400}
+.aboutCard summary{cursor:pointer;color:var(--accent2);margin-top:10px}
+.aboutCard .lic{direction:ltr;text-align:left;white-space:pre-wrap;font-size:10.5px;line-height:1.35;background:#0d0f14;border-radius:8px;padding:8px;color:#9aa;max-height:220px;overflow:auto}
+.aboutCard .small{font-size:12px;color:var(--muted)}
 /* ---------- landscape: the kit fills the screen, controls move to a side column ---------- */
 @media (orientation: landscape) and (max-height: 540px){
   body{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));height:100%;overflow:hidden}
@@ -266,6 +276,53 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       <li data-i18n-html="intro5"><b>ראית מכה לא נכונה?</b> לחץ ✎, תקן, ושלח לנו את התיקונים. כך האפליקציה לומדת להיות מדויקת יותר.</li>
     </ol>
     <button type="button" id="introOk" class="btn introOk" data-i18n="introOk">יאללה, מתחילים</button>
+    <button type="button" id="aboutBtn" class="aboutLink" data-i18n="aboutLink">אודות, פרטיות ורישיונות</button>
+  </div>
+</div>
+
+<div id="about" class="intro" hidden role="dialog" data-i18n-aria="aboutTitle" aria-label="אודות">
+  <div class="introCard aboutCard">
+    <h2><span data-i18n="appName">מתופף וירטואלי</span> <span id="aboutVer" class="ver"></span></h2>
+    <p data-i18n="aboutWhat"></p>
+    <h3 data-i18n="aboutPrivacyT"></h3>
+    <ul><li data-i18n-html="aboutPriv1"></li><li data-i18n-html="aboutPriv2"></li><li data-i18n-html="aboutPriv3"></li></ul>
+    <p><a id="privacyLink" href="https://tzvieitan41.github.io/drumsight/privacy.html" target="_blank" rel="noopener" data-i18n="aboutPolicy"></a></p>
+    <h3 data-i18n="aboutCreditsT"></h3>
+    <ul class="credits">
+      <li><b>Open-Unmix (UMX-HQ)</b> · Inria / SigSep · MIT</li>
+      <li><b>ONNX Runtime Web</b> · Microsoft · MIT</li>
+      <li><b>Sonic Pi drum samples</b> · CC0 1.0</li>
+      <li><b>Frankensnare</b> · Karoryfer Samples · CC0 1.0</li>
+    </ul>
+    <details><summary data-i18n="aboutLicenses"></summary><pre class="lic">Open-Unmix (models/umxhq-drums.onnx)
+MIT License
+
+Copyright (c) 2019 Inria (Fabian-Robert Stöter, Antoine Liutkus)
+
+ONNX Runtime
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+    <p class="small" data-i18n="aboutSongs"></p>
+    <button type="button" id="aboutOk" class="btn introOk" data-i18n="close2">סגור</button>
   </div>
 </div>
 

@@ -1132,6 +1132,18 @@ $('edShare').addEventListener('click', function(){
 // ---------------- first-visit introduction ----------------
 function showIntro(){ $('intro').hidden=false; }
 $('introOk').addEventListener('click', function(){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} });
+// ---------------- about, privacy and licenses ----------------
+var APP_VERSION='0.9.0';
+function openAbout(){
+  $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){}
+  $('aboutVer').textContent=t('version')+' '+APP_VERSION;
+  if(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App && Capacitor.Plugins.App.getInfo)
+    Capacitor.Plugins.App.getInfo().then(function(i){ $('aboutVer').textContent=t('version')+' '+i.version+' ('+i.build+')'; }).catch(function(){});
+  $('about').hidden=false;
+}
+$('aboutBtn').addEventListener('click', openAbout);
+$('aboutOk').addEventListener('click', function(){ $('about').hidden=true; });
+$('about').addEventListener('click', function(e){ if(e.target===this) this.hidden=true; });
 $('helpBtn').addEventListener('click', showIntro);
 try{ if(!localStorage.getItem('introSeen')) showIntro(); }catch(e){ showIntro(); }
 
@@ -1178,6 +1190,7 @@ if(NATIVE){
     if(!$('cal').hidden){ endCal(); return; }
     if(!$('bigSnare').hidden){ closeBigSnare(); return; }
     if(!$('editSheet').hidden){ closeEdit(); return; }
+    if(!$('about').hidden){ $('about').hidden=true; return; }
     if(!$('intro').hidden){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} return; }
     if(!$('diag').hidden){ $('diag').hidden=true; return; }
     if(S.playing){ pause(); return; }

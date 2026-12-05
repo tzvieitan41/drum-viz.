@@ -30,6 +30,16 @@ h1{font-size:19px;margin:0;white-space:nowrap;font-weight:700;letter-spacing:.2p
 @media (max-width:520px) and (orientation:portrait){#stage{margin-inline:-14px;border-radius:0;border-left:0;border-right:0}}
 #kit{display:block;width:100%;height:auto;aspect-ratio:400/270;max-height:50vh;margin:0 auto;touch-action:none;cursor:pointer}
 #drumName{position:absolute;top:6px;right:0;left:0;text-align:center;pointer-events:none}
+/* the angled view: a kit drawn in code and a lane of the coming hits under it */
+#kit3,#lane{display:none}
+#stage.angle{background:#0b0c10}
+#stage.angle #kit{display:none}
+#stage.angle #kit3{display:block;width:100%;height:auto;aspect-ratio:400/250;max-height:44vh;touch-action:none;cursor:pointer}
+#stage.angle #lane{display:block;width:100%;height:84px;border-top:1px solid rgba(255,255,255,.07)}
+#stage.angle #bigSnareBtn{bottom:92px}
+#viewBtn{position:absolute;top:7px;inset-inline-end:8px;display:flex;align-items:center;gap:5px;background:rgba(12,14,19,.72);color:#d7dae3;
+  border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:700;z-index:2}
+#viewBtn svg{width:15px;height:15px;flex:0 0 auto}
 #drumName span{display:inline-block;background:rgba(12,14,19,.72);border:1px solid rgba(245,165,36,.45);color:var(--accent2);
   font-weight:700;font-size:17px;padding:5px 14px;border-radius:999px;min-width:96px;transition:opacity .3s}
 #drumName span.empty{opacity:0}
@@ -126,6 +136,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   .wrap{gap:7px} #kit{max-height:41vh} .btn{min-height:48px} .file{font-size:17px}
   .round{width:56px;height:56px} .round.big{width:66px;height:66px} .round.big svg{width:30px;height:30px}
   .sync{padding:6px 12px 4px} h1{font-size:17px} #fname{min-height:14px;font-size:12px}
+  #stage.angle #kit3{max-height:29vh} #stage.angle #lane{height:66px} #stage.angle #bigSnareBtn{bottom:74px}
 }
 .hdr{display:flex;align-items:center;gap:8px}
 .help.lang{width:auto;padding:0 9px;font-size:12.5px}
@@ -193,6 +204,11 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   #mySongs{display:none}
   #msg,#soundHint{grid-column:2;grid-row:5;align-self:end;font-size:11px}
   #drumName span{font-size:15px;padding:3px 12px}
+  #stage.angle{display:flex;flex-direction:column}
+  #stage.angle #kit3{flex:1 1 auto;min-height:0;height:auto;max-height:none;aspect-ratio:auto}
+  #stage.angle #lane{flex:none;height:62px}
+  #stage.angle #bigSnareBtn{bottom:70px}
+  #viewBtn{padding:3px 9px;font-size:12px}
   .sheet{left:auto;right:0;top:0;bottom:0;margin:0;width:min(380px,55vw);max-width:none;border-radius:0 18px 18px 0;border-top:0;border-inline-end:1px solid var(--line);
     padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto}
   [dir="rtl"] .sheet{right:auto;left:0}
@@ -230,7 +246,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
   <div id="stage">
     <svg id="kit" viewBox="80 4 400 270" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-i18n-aria="kit" aria-label="מערכת תופים"></svg>
+    <canvas id="kit3" role="img" data-i18n-aria="kit" aria-label="מערכת תופים"></canvas>
+    <canvas id="lane" role="img" data-i18n-aria="laneAria" aria-label="המכות הבאות"></canvas>
     <div id="drumName"><span class="empty">—</span></div>
+    <button id="viewBtn" type="button" data-i18n-aria="viewAria" aria-label="החלפת זווית הצפייה" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z M3 7.5l9 5 9-5 M12 12.5v9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>בזווית</span></button>
     <button id="bigSnareBtn" type="button" data-i18n-aria="bigSnare" aria-label="סנר מורחב"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><ellipse cx="12" cy="9" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9" fill="none" stroke="currentColor" stroke-width="2"/></svg><span data-i18n="bigSnareShort">סנר</span></button>
     <div id="cal" hidden><div id="calPulse"></div><div id="calText" data-i18n="calTap">הקש על המסך בדיוק עם כל צליל</div><div id="calCount">0 / 16</div><button id="calCancel" type="button" data-i18n="cancel">ביטול</button></div>
     <div id="overlay" hidden><div class="spinner"></div><div id="ovText" data-i18n="analyzing">מנתח את השיר…</div><div id="ovBar"><i></i></div><div id="ovEta" aria-live="polite"></div><button type="button" id="ovCancel" class="ovCancel" hidden data-i18n="cancel">ביטול</button></div>
@@ -398,7 +417,7 @@ self.onmessage = function(e){
     // on the drum track, every attack found comes back with its 46 numbers, so a hit the person corrects
     // (or adds) carries what the classifier saw, which is what retraining needs (never the audio itself)
     var evs = STEM && self.__ev ? self.__ev.map(function(ev){ return {t:Math.round(ev.t*HOP/SR*10000)/10000, x:ev.x.map(function(v){ return Math.round(v*1e4)/1e4; })}; }) : null;
-    self.postMessage({type:'done', hits:r.hits, bpm:r.bpm, onsets:r.onsets, model:r.model, events:evs, debug:e.data.debug?{ev:self.__ev, frames:self.__frames}:null}); self.__ev=null;
+    self.postMessage({type:'done', hits:r.hits, bpm:r.bpm, beats:r.beats, onsets:r.onsets, model:r.model, events:evs, debug:e.data.debug?{ev:self.__ev, frames:self.__frames}:null}); self.__ev=null;
   }catch(err){ self.postMessage({type:'error', message:String(err && err.stack || err)}); }
 };
 function progress(p){ self.postMessage({type:'progress', p:p}); }
@@ -413,11 +432,11 @@ function analyze(input, inSr){
   var hits = classify(frames, spec, Sp, env); progress(0.82);
   refineTimes(hits, x); hits=dedupe(hits); progress(0.88);
   var tempo = beatTrack(env.odf);     progress(0.96);
-  snapToGrid(hits, tempo.beats);
+  var gshift = snapToGrid(hits, tempo.beats) || 0;
   hits.sort(function(a,b){return a.t-b.t || a.d-b.d;});
   var out = hits.map(function(h){ var o={t:Math.round(h.t*10000)/10000, d:h.d, v:Math.round(h.v*100)/100}; if(h.x) o.x=h.x.map(function(v){return Math.round(v*1e4)/1e4;}); return o; });
   progress(1);
-  return {hits:out, bpm:tempo.bpm, onsets:frames.map(function(f){return Math.round(f*HOP/SR*1000)/1000;}), model:(STEM && USE_MODEL && typeof MODEL!=='undefined' && MODEL.th)?'real':''};
+  return {hits:out, bpm:tempo.bpm, beats:tempo.beats.map(function(b){ return Math.round((b+gshift)*1000)/1000; }), onsets:frames.map(function(f){return Math.round(f*HOP/SR*1000)/1000;}), model:(STEM && USE_MODEL && typeof MODEL!=='undefined' && MODEL.th)?'real':''};
 }
 
 // ---------- resampling (fallback when OfflineAudioContext was unavailable) ----------
@@ -762,20 +781,22 @@ function beatTrack(odf){
   return {bpm:Math.round(600*FPS/P)/10, beats:beats};
 }
 function snapToGrid(hits, beats){
-  if(beats.length<4||!hits.length) return;
+  if(beats.length<4||!hits.length) return 0;
   var grid=[], i;
   for(i=0;i<beats.length-1;i++){ var a=beats[i], b=beats[i+1]; if(b-a>1.5) continue; for(var q=0;q<4;q++) grid.push(a+(b-a)*q/4); }
   grid.push(beats[beats.length-1]);
   function nearest(t){ var l=0,h=grid.length-1; while(h-l>1){ var m=(l+h)>>1; if(grid[m]<t) l=m; else h=m; } return Math.abs(grid[l]-t)<Math.abs(grid[h]-t)?grid[l]:grid[h]; }
   var res=[]; hits.forEach(function(hh){ var r=hh.t-nearest(hh.t); if(Math.abs(r)<0.035) res.push(r); });
-  if(res.length<8) return;
+  if(res.length<8) return 0;
   res.sort(function(a,b){return a-b;}); var shift=res[res.length>>1];   // grid comes from frame peaks; align it to the attack starts
   hits.forEach(function(hh){ var g=nearest(hh.t-shift)+shift, r=g-hh.t; if(Math.abs(r)<0.015) hh.t+=0.5*r; });
+  return shift;
 }
 </script>
 
 <!-- ================= APP ================= -->
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+<script src="kit3d.js"></script>
 </body>
 </html>

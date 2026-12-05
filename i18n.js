@@ -56,6 +56,8 @@ var STR = {
     bsHelp2:'<b>על החישוק</b> = רימשוט. <b>על החישוק הקרוב אליך</b> (למטה) = קרוס סטיק. <b>על המקל ששוכב על העור</b> = מכה של מקל על מקל.',
     bsHelp3:'<b>שתי אצבעות מוחזקות</b> = רול. הזז אותן למעלה למהיר יותר, למטה לאיטי יותר.',
     bsHelp4:'<b>אצבע אחת מוחזקת</b> = באז רול. אפשר גם לחיצה ארוכה על הסנר בתמונה כדי לפתוח את המסך הזה.',
+    viewAngle:'בזווית', viewTop:'מלמעלה', viewAria:'החלפת זווית הצפייה', laneAria:'המכות הבאות',
+    laneRows:['מצלות','היי-האט','טומים','סנר','בס'],
     names:['תוף בס','סנר','היי-האט סגור','היי-האט פתוח','טום גבוה','טום אמצעי','טום רצפה','רייד','קראש','קראש 2'],
     edNames:['בס','סנר','היי-האט סגור','היי-האט פתוח','טום גבוה','טום אמצעי','טום רצפה','רייד','קראש'],
     edShort:['בס','סנר','HH','HH פתוח','טום 1','טום 2','טום רצפה','רייד','קראש']
@@ -110,6 +112,8 @@ var STR = {
     bsHelp2:'<b>On the rim</b> = rimshot. <b>On the rim nearest you</b> (bottom) = cross-stick. <b>On the stick lying on the head</b> = stick shot.',
     bsHelp3:'<b>Hold two fingers</b> = roll. Slide them up for faster, down for slower.',
     bsHelp4:'<b>Hold one finger</b> = buzz roll. You can also long-press the snare in the picture to open this screen.',
+    viewAngle:'Angled', viewTop:'Top', viewAria:'Switch camera angle', laneAria:'Coming hits',
+    laneRows:['Cymbals','Hi-hat','Toms','Snare','Kick'],
     names:['Kick','Snare','Hi-hat closed','Hi-hat open','High tom','Mid tom','Floor tom','Ride','Crash','Crash 2'],
     edNames:['Kick','Snare','Hi-hat closed','Hi-hat open','High tom','Mid tom','Floor tom','Ride','Crash'],
     edShort:['Kick','Snare','HH','HH open','Tom 1','Tom 2','Floor tom','Ride','Crash']

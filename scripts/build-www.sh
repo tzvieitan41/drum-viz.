@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf www && mkdir -p www
-cp index.html privacy.html app.js i18n.js report.js separator-worker.js kit.jpg manifest.webmanifest icon-*.png www/
+cp index.html privacy.html app.js kit3d.js i18n.js report.js separator-worker.js kit.jpg manifest.webmanifest icon-*.png www/
 cp -r sounds vendor models www/
 cp CREDITS.md www/ 2>/dev/null || true
 echo "www/: $(du -sh www | cut -f1)"

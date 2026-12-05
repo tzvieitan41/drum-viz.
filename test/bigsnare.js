@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 (async()=>{ const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
  const errs=[]; const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true});
  p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
- await p.addInitScript(()=>{ localStorage.setItem('introSeen','1');
+ await p.addInitScript(()=>{ localStorage.setItem('introSeen','1'); localStorage.setItem('kitView','top');
    const AC=window.AudioContext; const orig=AudioBufferSourceNode.prototype.start; window.__starts=[];
    AudioBufferSourceNode.prototype.start=function(when,off,dur){ window.__starts.push({when:when||0, off:off||0, dur:dur||0, len:this.buffer&&this.buffer.duration}); return orig.apply(this,arguments); }; });
  await p.goto('http://localhost:8766/index.html'); await p.waitForTimeout(500);

@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');
+(async()=>{ const b=await chromium.launch(); const p=await b.newPage();
+ await p.addInitScript(()=>{ localStorage.setItem('introSeen','1'); });
+ await p.goto('http://localhost:8766/index.html'); await p.setInputFiles('#file', process.argv[2]);
+ await p.waitForFunction(()=>__drum.hits.length>0&&document.getElementById('overlay').hidden,{timeout:300000});
+ const r=await p.evaluate(()=>{ const H=__drum.hits, n={}; H.forEach(h=>n[h.d]=(n[h.d]||0)+1);
+   const w=H.filter(h=>h.t>=10&&h.t<12).map(h=>h.t.toFixed(2)+':'+['K','S','hh','HO','T1','T2','FT','R','C','C2'][h.d]+':'+h.v.toFixed(2));
+   const hands={L:__drum.hands.L.filter(h=>h.t>=10&&h.t<12).map(h=>h.t.toFixed(2)+'/'+h.d), R:__drum.hands.R.filter(h=>h.t>=10&&h.t<12).map(h=>h.t.toFixed(2)+'/'+h.d)};
+   return {dur:__drum.duration, bpm:__drum.bpm, total:H.length, perDrum:n, window:w, hands}; });
+ console.log(JSON.stringify(r,null,1)); await b.close(); })();

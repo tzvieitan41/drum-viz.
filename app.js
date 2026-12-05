@@ -173,20 +173,20 @@ function loadFile(file, fromList){
       // two passes: the drum track (kick, snare, hi-hat stay clean of bass and guitar)
       // and the full song (toms and cymbals, which the separation model partly removes)
       return anaGet(S.songKey).then(function(a){
-        if(a){ S.stemOnsets=a.stemOnsets||[]; S.stemEvents=a.stemEvents||[]; return {hits:a.hits, bpm:a.bpm}; }
+        if(a){ S.stemOnsets=a.stemOnsets||[]; S.stemEvents=a.stemEvents||[]; return {hits:a.hits, bpm:a.bpm, beats:a.beats}; }
         return toMono(stem).then(function(m){ return runWorker(m.data, m.sr, token, true, 0, 0.5); }).then(function(rs){
         if(token!==S.fileToken) return null;
         return toMono(buf).then(function(m){ return runWorker(m.data, m.sr, token, false, 0.5, 0.5); }).then(function(rm){
           S.stemOnsets=rs.onsets||[]; S.stemEvents=rs.events||[];
-          var out = rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[], rs.model==='real'), bpm:rs.bpm||rm.bpm};
-          if(out && token===S.fileToken) anaPut(S.songKey, {hits:out.hits, bpm:out.bpm, stemOnsets:S.stemOnsets, stemEvents:S.stemEvents});
+          var out = rm && {hits:mergeHits(rs.hits, rm.hits, rs.onsets||[], rs.model==='real'), bpm:rs.bpm||rm.bpm, beats:(rs.beats&&rs.beats.length?rs.beats:rm.beats)||[]};
+          if(out && token===S.fileToken) anaPut(S.songKey, {hits:out.hits, bpm:out.bpm, beats:out.beats, stemOnsets:S.stemOnsets, stemEvents:S.stemEvents});
           return out;
         });
       });
       });
     }).then(function(res){
       if(!res || token!==S.fileToken) return;
-      S.loading=false; S.hits=res.hits; S.bpm=res.bpm; loadCorrections(); buildTimeline(); overlay(false); enableControls(true); updateInfo();
+      S.loading=false; S.hits=res.hits; S.bpm=res.bpm; S.beats=res.beats||[]; loadCorrections(); buildTimeline(); overlay(false); enableControls(true); updateInfo();
     });
   }).catch(function(err){
     if(token!==S.fileToken) return;
@@ -579,7 +579,7 @@ function runWorker(samples, sr, token, isStem, p0, pw){
 // ---------------- timeline (hands, feet, drums) ----------------
 function clearTimeline(){
   S.hits=[]; S.bpm=0; S.byEl={}; Object.keys(GEOM).forEach(function(k){ S.byEl[k]=[]; });
-  S.hands={L:[],R:[]}; S.kicks=[]; S.hats=[]; resetPointers(); S.lastHitIdx=-1; showName(-1);
+  S.hands={L:[],R:[]}; S.kicks=[]; S.hats=[]; S.beats=[]; resetPointers(); S.lastHitIdx=-1; showName(-1);
   updateInfo();
 }
 function buildTimeline(){
@@ -587,6 +587,7 @@ function buildTimeline(){
   S.kicks=[]; S.hats=[];
   hits.forEach(function(h){ S.byEl[EL_OF[h.d]].push(h); if(h.d===0) S.kicks.push(h); if(h.d===2||h.d===3) S.hats.push(h); });
   S.hands=assignHands(hits); resetPointers();
+  if(window.K3) K3.prep();
 }
 function assignHands(hits){
   var L=[],R=[], last={L:-9,R:-9}, runHand=null, runT=-9, i=0;
@@ -800,15 +801,15 @@ function liveDetect(v){
 
 // ---------------- rendering ----------------
 function ease(u){ u=Math.max(0,Math.min(1,u)); return u*u*(3-2*u); }
-function lerp(a,b,u){ return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u]; }
-function handPose(k, v){
-  var arr=S.hands[k], H=HANDS[k], i=adv('h'+k, arr, v), prev=i>0?arr[i-1]:null, next=i<arr.length?arr[i]:null;
-  var fromT = prev?prev.t:-99, prevPt = prev?hitPt(k,prev.d):H.rest;
+function lerp(a,b,u){ return a.length===3 ? [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, a[2]+(b[2]-a[2])*u] : [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u]; }
+function handPose(k, v, P){
+  var arr=S.hands[k], H=P?{rest:P.rest(k)}:HANDS[k], hp=P?P.hit:hitPt, i=adv('h'+k, arr, v), prev=i>0?arr[i-1]:null, next=i<arr.length?arr[i]:null;
+  var fromT = prev?prev.t:-99, prevPt = prev?hp(k,prev.d):H.rest;
   function base(t){ var dt=t-fromT; if(!prev||dt>=0.9) return H.rest; if(dt<0.5) return prevPt; return lerp(prevPt,H.rest,ease((dt-0.5)/0.4)); }
   var pos, h, hover=0.45;
   if(next){
     var ms=Math.max(fromT+0.03, next.t-0.25);
-    pos = v<ms ? base(v) : lerp(base(ms), hitPt(k,next.d), ease((v-ms)/(next.t-ms)));
+    pos = v<ms ? base(v) : lerp(base(ms), hp(k,next.d), ease((v-ms)/(next.t-ms)));
     var gap=next.t-fromT;
     if(gap<0.45){ var amp=Math.max(0.3,Math.min(1,gap/0.3)); h=amp*Math.sin(Math.PI*Math.max(0,Math.min(1,(v-fromT)/gap))); }
     else { var ws=next.t-0.3; if(v<ws) h=hover*Math.min(1,(v-fromT)/0.12);
@@ -816,7 +817,7 @@ function handPose(k, v){
   } else { pos=base(v); h=hover*Math.min(1,(v-fromT)/0.12); }
   var lv = next ? (next.v||0.8) : 0.8;
   h *= 0.35+0.75*Math.min(1,lv);
-  return {pos:pos, h:Math.max(0,Math.min(1.1,h)), age:prev?v-prev.t:99, vel:prev?prev.v:0};
+  return {pos:pos, h:Math.max(0,Math.min(1.1,h)), age:prev?v-prev.t:99, vel:prev?prev.v:0, d:prev?prev.d:-1, nd:next?next.d:-1};
 }
 function stickPoly(b, tp, n, wb, wn, from, to, lo, hi){
   // outline of the tapered shaft between fractions from..to of its length, and between lo..hi across its
@@ -903,6 +904,8 @@ function render(v){
   $('footR').setAttribute('transform','translate('+KPEDAL.x+' '+(KPEDAL.y-3.5*kp)+') scale(1 '+(1-0.09*kp)+')');
   $('footL').setAttribute('transform','translate('+HPEDAL.x+' '+HPEDAL.y+') rotate('+HPEDAL.rot+') translate(0 '+(-3*closed)+') scale(1 '+(1-0.07*closed)+')');
   drawHand('L', handPose('L',v)); drawHand('R', handPose('R',v));
+}
+function nameTick(v){
   var gi=adv('all',S.hits,v)-1;
   if(gi!==S.lastHitIdx){ S.lastHitIdx=gi; if(gi>=0 && v-S.hits[gi].t<1.0){
       var t=S.hits[gi].t, best=S.hits[gi];
@@ -921,7 +924,8 @@ function loop(ts){
   if(S.lastV!=null && v<S.lastV-0.15) resetPointers(); S.lastV=v;
   if(!S.seeking && S.duration){ seekEl.value=Math.round(pos/S.duration*1000); paintRange(seekEl); $('tCur').textContent=fmt(pos); }
   $('tDur').textContent=fmt(S.duration);
-  render(v);
+  if(window.K3 && K3.on) K3.render(v); else render(v);
+  nameTick(v);
 }
 
 // technical details for diagnosing sync on a real phone: tap the word "סנכרון"
@@ -1360,7 +1364,7 @@ $('edShare').addEventListener('click', function(){
 function showIntro(){ $('intro').hidden=false; }
 $('introOk').addEventListener('click', function(){ $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){} });
 // ---------------- about, privacy and licenses ----------------
-var APP_VERSION='0.9.0';
+var APP_VERSION='0.10.0';
 function openAbout(){
   $('intro').hidden=true; try{ localStorage.setItem('introSeen','1'); }catch(e){}
   $('aboutVer').textContent=t('version')+' '+APP_VERSION;

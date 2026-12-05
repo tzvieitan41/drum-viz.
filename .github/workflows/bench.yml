@@ -1,0 +1,44 @@
+# Accuracy benchmark on real human drumming: a sample of Google's Expanded Groove MIDI Dataset (E-GMD,
+# CC BY 4.0) is read out of the 96 GB archive, the app's detector runs on it, and the scores go to the
+# branch "bench-results" (bench.md / bench.json). Runs when the detector changes, or on demand.
+name: Accuracy benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      n: { description: 'performances', default: '240' }
+      split: { description: 'E-GMD split (test / validation)', default: 'test' }
+  push:
+    branches: [main]
+    paths: ['index.html', 'app.js', 'tools/bench/**', '.github/workflows/bench.yml']
+permissions:
+  contents: write
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      N: ${{ github.event.inputs.n || '240' }}
+      SPLIT: ${{ github.event.inputs.split || 'test' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install --quiet remotezip numpy scipy
+      - uses: actions/cache@v4
+        with:
+          path: data/egmd
+          key: egmd-${{ env.SPLIT }}-${{ env.N }}-${{ hashFiles('tools/bench/egmd_fetch.py') }}
+      - name: Fetch E-GMD sample
+        run: python3 tools/bench/egmd_fetch.py data/egmd --split "$SPLIT" --n "$N"
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Score the detector
+        run: mkdir -p results && node tools/bench/egmd_eval.js data/egmd results/bench
+      - name: Publish to branch bench-results
+        run: |
+          cd results
+          printf '\nCommit: %s\n' "$(git -C .. rev-parse --short HEAD)" >> bench.md
+          git init -q && git checkout -q -b bench-results
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "benchmark ${{ github.run_number }} ($SPLIT, $N)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bench-results
